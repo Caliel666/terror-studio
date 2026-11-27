@@ -161,6 +161,17 @@ dc2.press(3); dc2.release(3); assert.equal(dc2.page, 1, 'D: the next set of drum
 dc2.press(3); dc2.release(3); run(e, e.t + 100); dc2.press(3); dc2.release(3);   // D twice: clear the pattern
 assert.equal(e.drum.pat.some(v => v), false);
 
+// ---- Swing (blues shuffle): the "and" of each beat (step 3 of 16) sounds late, and a hit there lands on it.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4 });
+e.drumStart(0); e.drumPreset(['..x.............'], 0.66); assert.equal(e.drum.swing, 0.66);
+const sw = run(e, 2100), beat0 = e.anchor - OUT, late = Math.round(0.16 * 4 * 125);   // 80 of the 125 frames of a step
+const peak = (a, b) => Math.max(...sw.slice(a, b).map(Math.abs));
+assert.ok(peak(beat0 + 250, beat0 + 250 + late - 5) < 1e-6, 'no kick on the straight "and"');
+assert.ok(peak(beat0 + 250 + late, beat0 + 250 + late + 20) > 0.01, 'the kick on the swung "and"');
+e.drumHit(1, e.anchor + 250 + late + 2000);                                   // B = snare, right on the swung "and"
+assert.equal(e.drum.pat[1 * 128 + 2], 1, 'a hit on the swung "and" lands on step 3, not 4');
+e.setSwing(2); assert.equal(e.drum.swing, 0.75); e.drumPreset(['x']); assert.equal(e.drum.swing, 0.5, 'a straight beat resets the swing');
+
 // ---- Export, save and restore.
 e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT);
 run(e, 100, sig); e.record(0, 100); run(e, 600, sig); e.record(0, 600); e.close(0, 600); run(e, 700, sig);
@@ -170,4 +181,4 @@ const back = new LoopEngine(RATE, 2); assert.equal(back.restore(saved), true);
 assert.equal(back.len, 500); near(back.tracks[0].mix[0][300], e.tracks[0].mix[0][300], 'restored');
 assert.equal(new LoopEngine(44100, 2).restore(saved), false, 'another sample rate is refused');
 
-console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, drum mode, export and sessions checked');
+console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export and sessions checked');

@@ -17,11 +17,14 @@ const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
 const SECTION_NAMES = ['A', 'B', 'C'];
 // Ready beats, one bar of 16 steps; the rows follow PIECES (kick, snare, hi-hat, open hat, clap, crash, toms, rim).
+// A beat with `swing` plays its "and"s late (0.66: the triplet feel of a shuffle or a blues).
 const BEATS = {
+  'Blues shuffle': { swing: 0.66, rows: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'] },
+  'Slow blues': { swing: 0.66, rows: ['x.....x.x.....x.', '....x.......x...', 'x.x.x.x.x.x.x.x.', '', '', '', '', '', '..............x.'] },
   Rock: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'],
   Pop: ['x.....x.x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.', '', '....x.......x...'],
   Funk: ['x..x..x...x..x..', '....x..x.x..x...', 'xxxxxxxxxxxxxxxx'],
-  Shuffle: ['x.....x.x.....x.', '....x.......x...', 'x..xx..xx..xx..x'],
+  Shuffle: { swing: 0.66, rows: ['x.....x.x.....x.', '....x.......x...', 'x.x.x.x.x.x.x.x.'] },
   Disco: ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.x.', '..x...x...x...x.'],
   Metal: ['xxxxxxxxxxxxxxxx', '....x.......x...', 'x...x...x...x...', '', '', 'x...............'],
   Reggae: ['........x.......', '', 'x.x.x.x.x.x.x.x.', '', '', '', '', '', '........x.......'],
@@ -99,7 +102,8 @@ export class LooperView {
             <label><span class="ctllabel">Bars</span><select data-role="drumBars"><option value="1">1</option><option value="2">2</option><option value="4">4</option></select></label>
             <button class="btn ghost small" type="button" data-role="drumClear">Clear</button>
           </div>
-          <label><span class="ctllabel">Drum volume</span><input type="range" min="0" max="1" step="0.05" data-role="drumVol"></label>
+          <div class="lptwo"><label><span class="ctllabel">Drum volume</span><input type="range" min="0" max="1" step="0.05" data-role="drumVol"></label>
+          <label><span class="ctllabel">Swing</span><input type="range" min="0.5" max="0.75" step="0.01" value="0.5" data-role="drumSwing" title="Straight on the left; the triplet shuffle of a blues at two thirds"></label></div>
           <div class="lpgrid" data-role="grid"></div>
           <div class="lpgridpages" data-role="gridPages"></div>
           <p class="ctlnote" data-role="drumNote"></p>
@@ -158,7 +162,12 @@ export class LooperView {
     };
     this.q('map').append(table('Loop mode', FOOT_MAP), table('Drum mode', DRUM_MAP));
     const beat = this.q('beat'); for (const name of Object.keys(BEATS)) beat.add(new Option(name, name));
-    beat.onchange = () => { if (!beat.value) return; const rows = BEATS[beat.value]; this.send({ cmd: 'drumPreset', rows }); this.send({ cmd: 'drumStart' }); beat.value = ''; };
+    beat.onchange = () => {
+      if (!beat.value) return;
+      const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
+      this.send({ cmd: 'drumPreset', rows, swing }); this.send({ cmd: 'drumStart' }); beat.value = '';
+    };
+    this.q('drumSwing').oninput = e => this.send({ cmd: 'drumSwing', v: Number(e.target.value) });
     this.q('drumPlay').onclick = () => this.send({ cmd: this.state?.drum.play ? 'drumStop' : 'drumStart' });
     this.q('drumMode').onclick = () => this.send({ cmd: 'drumMode' });
     this.q('drumClear').onclick = () => this.send({ cmd: 'drumClear' });
@@ -344,6 +353,7 @@ export class LooperView {
     this.q('drumPlay').textContent = d?.play ? 'Stop drums' : 'Play drums';
     this.q('drumMode').classList.toggle('primary', !!this.state?.drumMode); this.q('drumMode').classList.toggle('ghost', !this.state?.drumMode);
     if (d && document.activeElement !== this.q('drumVol')) this.q('drumVol').value = d.vol;
+    if (d && document.activeElement !== this.q('drumSwing')) this.q('drumSwing').value = d.swing;
     if (d) this.q('drumBars').value = String(d.bars);
     this.q('drumNote').textContent = this.state?.drumMode ? `Drum mode: A ${PIECES[set[0]]}, B ${PIECES[set[1]]}, C ${PIECES[set[2]]}. D changes the set; hold D to leave.`
       : 'Click the steps, or choose a beat. In Loop mode, hold D for drum mode: A, B and C play drums and write them on the grid.';

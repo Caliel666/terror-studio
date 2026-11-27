@@ -24,7 +24,8 @@ function emptyTrack() {
   return { layers: [], redo: [], mix: null, writer: null, tails: [], playing: false, muted: false, reversed: false, half: false,
     cut: 1, lp: [0, 0], mult: 1, gain: 0, slow: false, peak: 0, armed: 0 };
 }
-function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, lastStep: -1, skip: [] }; }
+// swing: where the "and" of each beat falls, from 0.5 (straight eighths) to 0.75; 0.66 is the triplet shuffle of a blues.
+function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, swing: 0.5, lastStep: -1, skip: [] }; }
 function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum() }; }
 const tlen = (S, k) => S.len * k.mult;
 
@@ -87,7 +88,7 @@ export class LoopEngine {
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
-      drum: { play: d.play, bars: d.bars, vol: d.vol, steps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / steps)) : -1,
+      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, steps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / steps)) : -1,
         pat: Array.from({ length: PIECES.length }, (_, p) => Array.from(d.pat.subarray(p * MAX_STEPS, p * MAX_STEPS + steps)).join('')).join('|') },
     };
   }
@@ -251,27 +252,33 @@ export class LoopEngine {
   drumStop() { this.drum.play = false; }
   drumToggle(piece, step) { const d = this.drum, i = piece * MAX_STEPS + step; if (piece >= 0 && piece < PIECES.length && step >= 0 && step < MAX_STEPS) d.pat[i] = d.pat[i] ? 0 : 1; }
   drumClear(piece = -1) { const d = this.drum; if (piece < 0) d.pat.fill(0); else d.pat.fill(0, piece * MAX_STEPS, (piece + 1) * MAX_STEPS); this.forgetIfEmpty(); }
-  drumPreset(rows) { const d = this.drum, steps = this.drumSteps(); d.pat.fill(0); rows.forEach((row, p) => { for (let s = 0; s < steps; s++) if (row[s % row.length] === 'x') d.pat[p * MAX_STEPS + s] = 1; }); }
+  drumPreset(rows, swing = 0.5) { const d = this.drum, steps = this.drumSteps(); d.pat.fill(0); d.swing = swing; rows.forEach((row, p) => { for (let s = 0; s < steps && row.length; s++) if (row[s % row.length] === 'x') d.pat[p * MAX_STEPS + s] = 1; }); }
+  setSwing(v) { this.drum.swing = Math.max(0.5, Math.min(0.75, Number(v) || 0.5)); }
+  /** When step j sounds, in frames from the loop start: the "and" of each beat (step 2 of 4) moves later with swing. */
+  stepTime(j, stepF, d = this.drum) { return j * stepF + (j % 4 === 2 ? (d.swing - 0.5) * 4 * stepF : 0); }
   /** A hit from the footswitch: heard now, and written on the nearest step of the pattern. */
   drumHit(piece, at = this.t) {
     const S = this.sec, d = S.drum;
     this.voices.push({ p: piece, n: 0, ph: 0, hp: 0, at });
     if (!S.len) this.drumStart(at);
-    const steps = this.drumSteps(S), stepF = S.len / steps, pos = mod(at - S.anchor, S.len), step = Math.round(pos / stepF) % steps;
+    const steps = this.drumSteps(S), stepF = S.len / steps, pos = mod(at - S.anchor, S.len), guess = Math.round(pos / stepF);
+    let step = 0, best = Infinity;                       // the nearest step on the swung grid
+    for (let j = guess - 1; j <= guess + 1; j++) { const jj = mod(j, steps), dist = Math.abs(mod(pos - this.stepTime(jj, stepF, d) + S.len / 2, S.len) - S.len / 2); if (dist < best) { best = dist; step = jj; } }
     d.pat[piece * MAX_STEPS + step] = 1; d.play = true;
     // Pressed a little early: the step has not played yet in this pass, so do not play it again right after the hit.
-    if (mod(step * stepF - pos, S.len) < stepF) d.skip.push({ p: piece, step });
+    if (mod(this.stepTime(step, stepF, d) - pos, S.len) < stepF) d.skip.push({ p: piece, step });
   }
   drumSeq(S, t) {
     const d = S.drum; if (!d.play || !S.len) return;
-    const steps = this.drumSteps(S), step = Math.floor(mod(t + this.outLat - S.anchor, S.len) / (S.len / steps));
+    const steps = this.drumSteps(S), stepF = S.len / steps, step = Math.floor(mod(t + this.outLat - S.anchor, S.len) / stepF);
     if (step === d.lastStep) return;
     d.lastStep = step;
+    const late = step % 4 === 2 ? Math.round((d.swing - 0.5) * 4 * stepF) : 0;   // swing: the "and" sounds later
     for (let p = 0; p < PIECES.length; p++) {
       if (!d.pat[p * MAX_STEPS + step]) continue;
       const sk = d.skip.findIndex(x => x.p === p && x.step === step);
       if (sk >= 0) { d.skip.splice(sk, 1); continue; }
-      this.voices.push({ p, n: 0, ph: 0, hp: 0, at: t });
+      this.voices.push({ p, n: 0, ph: 0, hp: 0, at: t + late });
     }
   }
   rand() { this.noise = (this.noise * 1103515245 + 12345) & 0x7fffffff; return this.noise / 0x3fffffff - 1; }
@@ -303,7 +310,7 @@ export class LoopEngine {
   /** Everything needed to rebuild the session (each track flattened to one layer). */
   serialize() {
     return { rate: this.rate, bpm: this.bpm, beats: this.beats, cur: this.cur, sections: this.sections.map((S, si) => ({
-      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, pat: Array.from(S.drum.pat) },
+      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat) },
       tracks: S.tracks.map((k, i) => (k.layers.length ? { mix: (k.mix || (this.remix(i, S), k.mix)).map(c => c.slice()), mult: k.mult, muted: k.muted, reversed: k.reversed, half: k.half, cut: k.cut } : null)),
     })) };
   }
@@ -311,7 +318,7 @@ export class LoopEngine {
     if (!o || o.rate !== this.rate) return false;
     if (o.bpm) this.bpm = o.bpm; if (o.beats) this.beats = o.beats;
     this.sections = o.sections.map(s => {
-      const S = emptySection(this.tracks.length); S.len = s.len; S.drum.bars = s.drum?.bars || 1; S.drum.vol = s.drum?.vol ?? 0.8;
+      const S = emptySection(this.tracks.length); S.len = s.len; S.drum.bars = s.drum?.bars || 1; S.drum.vol = s.drum?.vol ?? 0.8; S.drum.swing = s.drum?.swing ?? 0.5;
       if (s.drum?.pat) S.drum.pat.set(s.drum.pat.slice(0, S.drum.pat.length));
       s.tracks.forEach((t, i) => {
         if (!t || i >= S.tracks.length) return;
