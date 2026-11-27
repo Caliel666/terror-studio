@@ -13,6 +13,11 @@ export const PT = {
   text: {
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
+    'Terror Studio for GP-5': 'Terror Studio para GP-5',
+    'STUDIO · GP-5': 'STUDIO · GP-5',
+    'Terror Studio is built on': 'O Terror Studio é feito sobre o',
+    'by aLeX (freelender) and': 'de aLeX (freelender), e o',
+    ', under the MIT license.': ', sob a licença MIT.',
     'Skip to content': 'Pular para o conteúdo',
     'WORKSPACE': 'ÁREA DE TRABALHO',
     'Editor': 'Editor',

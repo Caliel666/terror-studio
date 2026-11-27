@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" width="64" height="32">
+  <!-- Terror Studio: a dripping red T on a dark plate -->
+  <defs>
+    <linearGradient id="ts-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d0a0d"/><stop offset="1" stop-color="#0a0405"/></linearGradient>
+    <linearGradient id="ts-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d5e"/><stop offset="1" stop-color="#c3101f"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="30" rx="7" fill="url(#ts-plate)" stroke="#ff2a3c" stroke-width="1.5"/>
+  <path d="M15 7.5h34v5.5H35.2v10.2h-6.4V13H15z" fill="url(#ts-red)"/>
+  <path d="M19 13h2.6v3.2a1.3 1.3 0 0 1-2.6 0z" fill="#d5162a"/>
+  <path d="M42 13h2.4v5.6a1.2 1.2 0 0 1-2.4 0z" fill="#d5162a"/>
+  <path d="M30.6 23.2h2.6v3.4a1.3 1.3 0 0 1-2.6 0z" fill="#d5162a"/>
+</svg>
