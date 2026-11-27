@@ -34,7 +34,7 @@ function showStatus() {
   dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
-  if (state.mode === 'frost') return status('ok', 'Connected · Frost');
+  if (state.mode === 'frost') return status('ok', 'Connected · Terror Studio');
   if (state.mode === 'demo') return status('demo', 'Demo · simulated pedal');
   if (state.detectedFrost) return status('ok', 'Frost detected · ready to connect');
   status($('status').dataset.kind === 'error' ? 'error' : 'off', $('status').dataset.kind === 'error' ? $('status-text').textContent : 'Not connected');
