@@ -181,7 +181,7 @@ async function connect() {
       notice(who
         ? 'This pedal is not running Frost. Open Firmware to install it, then return here to connect the editor. Nothing is installed until you confirm.'
         : 'The pedal did not answer the Frost editor. Still using Valeton stock firmware? Open Firmware to install Frost first. If Frost is already installed, check power and USB, close other pedal editors, then reconnect.',
-        { firmware: true, title: who ? 'Install Frost to use the editor' : 'Need help connecting?' });
+        { firmware: true, title: who ? 'Install Terror Studio to use the editor' : 'Need help connecting?' });
       if (who) go('firmware');
       return;
     }
@@ -713,7 +713,7 @@ function updateButtons() {
   $('connect').textContent = state.mode === 'frost' ? 'Reconnect' : 'Connect GP-5';
   $('connect').className = 'btn ' + (returning ? 'primary' : 'ghost');
   $('install-start').hidden = returning;
-  $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Frost';
+  $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Terror Studio';
   $('onboarding-install').hidden = $('onboarding-install-note').hidden = returning;
   $('onboarding-intro').hidden = returning;
   $('onboarding-existing').classList.toggle('onboarding-existing', !returning);

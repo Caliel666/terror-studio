@@ -1,10 +1,10 @@
 [
   {
     "id": "frost",
-    "title": "Frost",
-    "version": "0.1.0",
-    "file": "",
-    "sha256": "",
-    "description": "Frost with USB audio, USB MIDI, BLE MIDI and the latest preset/IR changes. USB audio/BLE remains experimental."
+    "title": "Terror Studio",
+    "version": "1.0",
+    "file": "TerrorStudio_GP5.bin",
+    "sha256": "50f54ab4fcfb8bd763745f45336d478ef31ede8c9d256e8caac085b6fa95b044",
+    "description": "Frost 0.1.0 with Terror Studio: footswitch gestures and the B+C pair, GP-5 light colours, the looper light and the Terror Studio startup logo."
   }
 ]

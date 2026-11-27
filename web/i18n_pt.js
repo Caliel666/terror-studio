@@ -14,6 +14,16 @@ export const PT = {
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
     'Terror Studio for GP-5': 'Terror Studio para GP-5',
+    'Install Terror Studio': 'Instalar o Terror Studio',
+    'Install Terror Studio first': 'Instale o Terror Studio primeiro',
+    'Start by installing Terror Studio': 'Comece instalando o Terror Studio',
+    'Install Terror Studio to use the editor': 'Instale o Terror Studio para usar o editor',
+    'Checking for the bundled Terror Studio firmware…': 'Procurando o firmware do Terror Studio incluído…',
+    "Install Terror Studio, or go back to Valeton's firmware. Nothing is installed until you confirm.": 'Instale o Terror Studio ou volte ao firmware da Valeton. Nada é instalado antes de você confirmar.',
+    'Using the original Valeton firmware? Install Terror Studio (Frost with the looper and footswitch controller) on your GP-5 to unlock the live editor, amp models and preset tools. Start on the Firmware page; no editor connection is needed.': 'Está com o firmware original da Valeton? Instale o Terror Studio (o Frost com o looper e o controlador de pé) na sua GP-5 para liberar o editor ao vivo, os modelos de amp e as ferramentas de preset. Comece pela página Firmware; não é preciso conectar o editor.',
+    "Start here: plug in your powered GP-5 with a USB data cable, back up stock presets in Valeton's editor, then close that editor. Use Install Terror Studio below, or choose a Frost or Terror Studio .bin file. You do not need to press Connect GP-5 first; that button connects the live editor after Frost is installed.": 'Comece aqui: ligue a GP-5 na energia e no computador com um cabo USB de dados, faça backup dos presets originais no editor da Valeton e feche esse editor. Use Instalar o Terror Studio abaixo ou escolha um arquivo .bin do Frost ou do Terror Studio. Não precisa clicar em Conectar GP-5 antes: esse botão conecta o editor ao vivo depois que o firmware estiver instalado.',
+    'Install Terror Studio is unavailable on this copy of the site. Restoring the stock firmware still works.': 'Instalar o Terror Studio não está disponível nesta cópia do site. Restaurar o firmware original continua funcionando.',
+    'Frost 0.1.0 with Terror Studio: footswitch gestures and the B+C pair, GP-5 light colours, the looper light and the Terror Studio startup logo.': 'Frost 0.1.0 com o Terror Studio: três pisadas por botão e a dupla B+C, cores do LED da GP-5, LED do looper e o logo do Terror Studio na partida.',
     'STUDIO · GP-5': 'STUDIO · GP-5',
     'Terror Studio is built on': 'O Terror Studio é feito sobre o',
     'by aLeX (freelender) and': 'de aLeX (freelender), e o',
@@ -677,6 +687,7 @@ export const PT = {
   },
 
   patterns: {
+    'Terror Studio {}. {}': 'Terror Studio {0}. {1}',
     'STUDIO / {}': 'ESTÚDIO / {0}',
     // controller page (M-VAVE Chocolate Plus)
     'Footswitch {}: {} ({})': 'Botão {0}: {1} ({2})',

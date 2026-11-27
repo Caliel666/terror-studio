@@ -22,14 +22,14 @@ export async function initFirmware(h) {
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== m.sha256) throw new Error('checksum mismatch');
     F.inspect(bytes);
-    frost = { name: `Frost ${m.version}`, bytes };
+    frost = { name: `${m.title || 'Frost'} ${m.version}`, bytes };
     $('fw-frost-info').textContent = `${m.title} ${m.version}. ${m.description || ''}`;
     $('fw-frost').disabled = false; $('fw-frost-why').textContent = '';
   } catch (e) {
     $('fw-frost-info').textContent = e.message === 'not bundled' || e.message === 'no Frost entry'
       ? 'This copy of the site has no Frost firmware file yet (firmware/manifest.json).'
       : `The bundled Frost firmware could not be used: ${e.message}.`;
-    $('fw-frost-why').textContent = 'Install Frost is unavailable on this copy of the site. Restoring the stock firmware still works.';
+    $('fw-frost-why').textContent = 'Install Terror Studio is unavailable on this copy of the site. Restoring the stock firmware still works.';
   }
   $('fw-frost').onclick = () => frost && install(frost.name, frost.bytes, false);
   const take = async f => {
