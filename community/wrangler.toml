@@ -9,14 +9,14 @@ compatibility_date = "2026-10-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "terror-studio-community"
-database_id = "PASTE-THE-DATABASE-ID-HERE"
+database_id = "08c813c2-0f28-4683-8ccf-7daf3bb69e57"
 
 # The files. Workers KV needs no card on the account (about 1 GB and 1,000 uploads a day on the free plan):
 #   npx wrangler kv namespace create terror-studio-files
 # and paste the id it prints here.
 [[kv_namespaces]]
 binding = "KV"
-id = "PASTE-THE-KV-ID-HERE"
+id = "59e46484bde64bf38d35b2486c7e5d12"
 
 # Or R2 (10 GB free; Cloudflare may ask for a card to turn R2 on). When FILES is bound, it is used instead of KV:
 #   npx wrangler r2 bucket create terror-studio-files

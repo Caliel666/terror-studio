@@ -5,7 +5,7 @@
 
 // The community server once it is online (a Cloudflare Worker). Until then a local test server on this computer is
 // used when the site itself runs locally. localStorage 'terror.community.url' overrides both.
-const ONLINE = '';
+const ONLINE = 'https://terror-studio-community.felipe2tecnologia.workers.dev';
 const LOCAL = 'http://127.0.0.1:8096';
 const KEY_STORE = 'terror.community.key';
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' };
