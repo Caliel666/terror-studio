@@ -16,7 +16,7 @@ O Terror Studio é feito sobre o **[Frost](https://github.com/freelender/frost-g
   - Reverso, meia velocidade (uma oitava abaixo), filtro, mudo, decay na sobreposição e parada com fade.
   - Faixas que começam no próximo compasso e podem ter 1, 2, 4 ou 8 vezes o tamanho do loop.
   - **Seções A, B e C** (verso, refrão, ponte), trocadas no fim do loop.
-  - **Máquina de bateria**: 9 peças sintetizadas, grade de 16 passos por compasso, batidas prontas. No **modo bateria**, os pés tocam as peças e gravam o padrão.
+  - **Máquina de bateria**: 9 peças sintetizadas, grade de 16 passos por compasso, batidas prontas (blues e shuffle com swing ajustável). No **modo bateria**, os pés tocam as peças e gravam o padrão.
   - Exportar a mixagem ou as faixas em WAV e salvar/abrir a sessão no navegador.
   - Na GP-5: o LED e a tela mostram o looper (estado, posição, faixa e seção).
 - **Controlador de pé M-VAVE Chocolate Plus** (página Controlador):
@@ -26,6 +26,12 @@ O Terror Studio é feito sobre o **[Frost](https://github.com/freelender/frost-g
   - Tutorial interativo na própria página.
 - **Cor do LED da GP-5**: escolhida no site ou no pedal (GLOBAL SETTINGS → DISPLAY). No modo Loop, o LED mostra o estado: gravando, sobrepondo ou tocando.
 - **Interface em português** (EN | PT) e **layout de pedaleira**, com skins.
+- **Comunidade sem login** (página Comunidade): loops, presets, modelos de amp e caixas com o nome de quem fez.
+  - Cada navegador assina o que publica; o apelido é de quem usou primeiro.
+  - Grave por cima do loop de alguém no Looper e a sua parte vira uma resposta.
+  - Cada loop tem um link que toca em qualquer navegador.
+  - O primeiro envio de cada pessoa espera a aprovação do dono; denúncia esconde na hora.
+  - Servidor: [community/](community/README.md) (Cloudflare, plano grátis).
 
 ## Documentação
 

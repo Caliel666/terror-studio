@@ -12,6 +12,7 @@ import { startI18n } from './i18n.js?v=1.9.1';
 import { startSkins } from './skin.js?v=1.9.1';
 import { ControllerView } from './controller_view.js?v=1.9.1';
 import { LooperView } from './looper_view.js?v=1.9.1';
+import { CommunityView } from './community_view.js?v=1.9.1';
 import { detectFrost } from './onboarding.js?v=1.9.1';
 
 export const VERSION = '1.9.1';
@@ -96,8 +97,9 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER',firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
+let community = null;   // the Community page reads its list the first time it is shown
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (route.kind) libraryKind = route.kind;
@@ -109,6 +111,7 @@ function show(view, focus = false) {
     $('models-tab-' + kind).setAttribute('aria-pressed', libraryKind === kind);
   }
   $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
+  if (view === 'community') community?.shown();
   if (focus) $('content').focus({ preventScroll: true });
 }
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
@@ -153,6 +156,7 @@ const looper = new LooperView($('looper'), {
   toast: (text, kind) => toast(text, kind),
   findController: async () => { await controller?.find(); looper.render(); },
   controllerReady: () => !!controller?.records,
+  share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
 });
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
@@ -168,6 +172,20 @@ controller = new ControllerView($('controller'), {
     return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
   },
 });
+// The Community page: a loop opens in the Looper to be recorded over; a preset, amp model or cabinet goes through the
+// same import as a file chosen on the Presets or NAMs & IRs page.
+community = new CommunityView($('community'), {
+  toast: (text, kind) => toast(text, kind),
+  ask: (title, text, ok, opts) => ask(title, text, ok, opts),
+  jam: (item, url) => { go('looper'); looper.loadJam(item, url); },
+  use: (kind, file) => {
+    if (kind === 'preset') {
+      if (!state.store) { toast('Connect the GP-5 to import this preset.', 'bad'); return; }
+      go('presets'); importPresetFile(file);
+    } else { go('models'); takeLibraryFile(file); }
+  },
+});
+if (!$('view-community').hidden) community.shown();
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
   if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; }
@@ -649,8 +667,10 @@ function importOptions(a) {
     return [n, `${a.kind} ${pad2(n)} · ${what}`];
   });
 }
-$('import-file').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f || !state.store) return;
+$('import-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; importPresetFile(f); };
+/** Import a .frostpreset file (chosen here or shared on the Community page) into the preset number chosen on this page. */
+async function importPresetFile(f) {
+  if (!f || !state.store) return;
   let file;
   try { file = parsePresetFile(await f.text()); } catch (err) { toast(`${f.name}: ${err.message}`, 'bad'); return; }
   const i = Number($('import-slot').value), old = state.presets[i], name = file.name;
@@ -678,7 +698,7 @@ $('import-file').onchange = async e => {
   const placed = items.map((a, k) => `${a.kind} ${pad2(picked[k])}`);
   if (await exclusive('Importing a preset', () => state.store.presetImport(i, file, models, cabs), items.length ? refreshAll : refreshPresets))
     toast(`"${name}" is now preset ${pad2(i + 1)}${placed.length ? ' (' + placed.join(', ') + ')' : ''}.`, 'ok');
-};
+}
 function save(bytes, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 $('backup').onclick = () => exclusive('Backing up', async () => {
   $('backup-state').textContent = 'Reading everything from the pedal…';

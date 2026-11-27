@@ -1,0 +1,32 @@
+# Cloudflare Worker of the Terror Studio community (see README.md in this folder).
+name = "terror-studio-community"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+# The list of shared items, authors and reports. Create it with:
+#   npx wrangler d1 create terror-studio-community
+# and paste the database_id it prints here.
+[[d1_databases]]
+binding = "DB"
+database_name = "terror-studio-community"
+database_id = "PASTE-THE-DATABASE-ID-HERE"
+
+# The files. Workers KV needs no card on the account (about 1 GB and 1,000 uploads a day on the free plan):
+#   npx wrangler kv namespace create terror-studio-files
+# and paste the id it prints here.
+[[kv_namespaces]]
+binding = "KV"
+id = "PASTE-THE-KV-ID-HERE"
+
+# Or R2 (10 GB free; Cloudflare may ask for a card to turn R2 on). When FILES is bound, it is used instead of KV:
+#   npx wrangler r2 bucket create terror-studio-files
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "terror-studio-files"
+
+[vars]
+SITE_URL = "https://felipe2tecnologia.github.io/terror-studio/"
+
+# Secrets (not in this file):
+#   npx wrangler secret put ADMIN_KEYS   -> the owner's author code, shown on the Community page (several: comma separated)
+#   npx wrangler secret put SALT         -> any long random text; it hides the addresses kept for the daily limits
