@@ -13,6 +13,7 @@ import { startSkins } from './skin.js?v=1.9.1';
 import { ControllerView } from './controller_view.js?v=1.9.1';
 import { LooperView } from './looper_view.js?v=1.9.1';
 import { CommunityView } from './community_view.js?v=1.9.1';
+import { startWelcome } from './welcome.js?v=1.9.1';
 import { detectFrost } from './onboarding.js?v=1.9.1';
 
 export const VERSION = '1.9.1';
@@ -186,6 +187,7 @@ community = new CommunityView($('community'), {
   },
 });
 if (!$('view-community').hidden) community.shown();
+startWelcome(go);   // first visit: what Terror Studio, Frost and OpenGP5 are, and the tour of the site
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
   if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; }
@@ -378,6 +380,15 @@ function downloadStored(what, read, bytes, file) {
     save(bytes(r), file(recordLabel(r))); toast(`${what} downloaded.`, 'ok');
   }, async () => {});
 }
+/** Read one stored AMP model or cabinet and open it on the Community page, ready to publish. */
+function shareStored(what, read, bytes, file) {
+  return exclusive(`Reading ${what}`, async () => {
+    const r = await read(); if (!r) throw new Error(`${what} could not be read`);
+    const label = recordLabel(r); shareFile(new File([bytes(r)], file(label)), label);
+  }, async () => {});
+}
+/** A file from the pedal goes to the Community page's publish form, with its name as the title. */
+function shareFile(file, title) { go('community'); community.startPublishFile(file, title); }
 async function renameStored(kind, index) {
   const store = state.store, entry = (kind === 'amp' ? state.models : state.cabs)[index];
   if (!store || !entry || state.op || isBusy()) return;
@@ -396,6 +407,7 @@ function renderAmps() {
   list($('amp-list'), idx.map(i => ({ tag: pad2(i), name: state.models[i].label || '(no name)', sub: `MODEL ${pad2(i)}`, buttons: [
     ['Rename', 'ghost', () => renameStored('amp', i), `Rename MODEL ${pad2(i)}`],
     ['Download', 'ghost', () => downloadStored(`MODEL ${pad2(i)}`, () => state.store.ampGet(i), r => r, l => `model-${pad2(i)}-${slug(l, 'amp')}.fcm`), `Download MODEL ${pad2(i)} as an .fcm file`],
+    ['Share', 'ghost', () => shareStored(`MODEL ${pad2(i)}`, () => state.store.ampGet(i), r => r, l => `model-${pad2(i)}-${slug(l, 'amp')}.fcm`), `Share MODEL ${pad2(i)} with the community`],
     ['Remove', 'danger', async () => {
     if (await ask(`Remove MODEL ${pad2(i)}?`, `"${state.models[i].label}" is deleted from the pedal. An AMP block set to it plays the default model.`, 'Remove', { danger: true }))
       if (await exclusive(`Removing MODEL ${pad2(i)}`, () => state.store.ampRemove(i))) toast(`MODEL ${pad2(i)} removed.`, 'ok');
@@ -501,6 +513,7 @@ function renderCabs() {
   list($('cab-list'), idx.map(i => ({ tag: pad2(i + 1), name: state.cabs[i].label, sub: `CAB ${pad2(i + 1)}`, buttons: [
     ['Rename', 'ghost', () => renameStored('ir', i), `Rename CAB ${pad2(i + 1)}`],
     ['Download', 'ghost', () => downloadStored(`CAB ${pad2(i + 1)}`, () => state.store.irGet(i), irWav, l => `cab-${pad2(i + 1)}-${slug(l, 'cab')}.wav`), `Download CAB ${pad2(i + 1)} as a .wav file`],
+    ['Share', 'ghost', () => shareStored(`CAB ${pad2(i + 1)}`, () => state.store.irGet(i), irWav, l => `cab-${pad2(i + 1)}-${slug(l, 'cab')}.wav`), `Share CAB ${pad2(i + 1)} with the community`],
     ['Remove', 'danger', async () => {
     if (await ask(`Remove CAB ${pad2(i + 1)}?`, `"${state.cabs[i].label}" is deleted from the pedal. IR blocks set to it play the built-in cabinet until it is filled again.`, 'Remove', { danger: true }))
       if (await exclusive(`Removing CAB ${pad2(i + 1)}`, () => state.store.irRemove(i))) toast(`CAB ${pad2(i + 1)} removed.`, 'ok');
@@ -621,6 +634,10 @@ function renderPresets() {
       save(new TextEncoder().encode(JSON.stringify(p, null, 1)), `frost-preset-${pad2(i + 1)}-${slug(name, 'preset')}.frostpreset`);
       toast(`Preset ${pad2(i + 1)} downloaded${extra.length ? ' with ' + extra.join(' and ') : ''}.`, 'ok');
     }, async () => {}), `Download preset ${pad2(i + 1)}`],
+    ['Share', 'ghost', () => exclusive('Reading a preset', async () => {
+      const p = await s.presetFile(i);
+      shareFile(new File([JSON.stringify(p, null, 1)], `frost-preset-${pad2(i + 1)}-${slug(p.name, 'preset')}.frostpreset`), p.name);
+    }, async () => {}), `Share preset ${pad2(i + 1)} with the community`],
     ['Rename', 'ghost', async () => {
       const n = await ask(`Rename preset ${pad2(i + 1)}`, '', 'Rename', { input: { label: 'Name (up to 16 characters)', value: state.presets[i].name } });
       if (n != null && n.trim()) if (await exclusive('Renaming a preset', () => s.presetRename(i, n.slice(0, 16)), refreshPresets)) toast('Preset renamed.', 'ok');

@@ -300,8 +300,10 @@ export class CommunityView {
   openPublish() {
     this.pending = null; this.resetForm();
     this.q('publish').hidden = false; this.q('title').focus();
-    if (!this.id) this.toast('Choose a nickname first.', 'bad');
+    this.warnNoNick();
   }
+  /** Warn only when this browser really has no signature (the page may still be reading it). */
+  async warnNoNick() { if (!(await C.identity())) this.toast('Choose a nickname first.', 'bad'); }
   closePublish() { this.q('publish').hidden = true; this.pending = null; }
   resetForm() {
     for (const r of ['title', 'style', 'key', 'note']) this.q(r).value = '';
@@ -315,6 +317,12 @@ export class CommunityView {
     this.q('fileName').replaceChildren(own('span', '', f.name), el('span', '', KIND_LABEL[kind]));
     if (!this.q('title').value) this.q('title').value = f.name.replace(/\.[^.]+$/, '').replace(/^(frost-preset-\d+-|model-\d+-|cab-\d+-)/, '').replace(/[-_]+/g, ' ').slice(0, 60);
   }
+  /** From the Presets or NAMs & IRs page: a file read from the pedal, ready to publish under its own name. */
+  startPublishFile(file, title) {
+    this.shown(); this.openPublish(); this.takeFile(file);
+    if (title) this.q('title').value = String(title).trim().slice(0, 60);
+    this.q('publish').scrollIntoView({ block: 'start' });
+  }
   /** From the Looper: the mix as a WAV, with its tempo, and the loop it answers when it was recorded over one. */
   startPublish(blob, meta) {
     this.shown();
@@ -325,10 +333,11 @@ export class CommunityView {
     if (meta.replyTo) { this.q('replyNote').hidden = false; this.q('replyNote').textContent = `A reply to "${meta.replyTitle}" by ${meta.replyNick}.`; }
     this.q('title').value = meta.title || '';
     this.q('publish').hidden = false; this.q('publish').scrollIntoView({ block: 'start' }); this.q('title').focus();
-    if (!this.id) this.toast('Choose a nickname first.', 'bad');
+    this.warnNoNick();
     if (blob.size > MAX.loop) this.toast(ERRORS['too-big'], 'bad');
   }
   async submit() {
+    if (!this.id) this.id = await C.identity();
     if (!this.id) { this.toast(ERRORS['no-key'], 'bad'); this.q('nick')?.focus(); return; }
     if (!this.pending) { this.toast('Choose a file first.', 'bad'); return; }
     const title = this.q('title').value.trim();
