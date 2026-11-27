@@ -90,6 +90,10 @@ static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry
 static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:SE_AUDIO+menu-SM_AUDIO;}
 static unsigned settings_menu,settings_pos;
 static unsigned factory_stage,settings_row,settings_dirty,settings_confirm,para_down,para_long,current_preset,last_preset_dirty,boot_load_done;
+/* The website's looper (CC 42 on channel 16, midi_control.h): while the page keeps sending it, the footswitch light
+ * shows the looper instead of the effect. 0 off, 1 loop mode (nothing recording), 2 recording, 3 overdubbing,
+ * 4 playing, 5 waiting for the bar (flashes). */
+static unsigned loop_state;static uint32_t loop_state_ms;
 static uint32_t para_down_ms,last_input_ms;
 static uint16_t recall_old_cabs[6];
 static unsigned recall_pending,recall_previous;
@@ -644,9 +648,17 @@ static unsigned led_colour(unsigned on)
     rgb=frost_category_rgb[frost_type_category(editor.types[selected])];k=on?32u:4u;
     return (unsigned)GP5_LED(((rgb>>16)&255u)*k/255u,((rgb>>8)&255u)*k/255u,(rgb&255u)*k/255u);
 }
+#define FROST_LOOP_KEEP_MS 2500u                 /* the page repeats the state every second; silence = looper gone */
+static unsigned loop_light(uint32_t now)
+{
+    static const uint32_t rgb[6]={0u,GP5_LED(0,10,32),GP5_LED(32,0,0),GP5_LED(32,14,0),GP5_LED(0,32,0),GP5_LED(24,24,24)};
+    if(loop_state==5u && (now/250u)&1u)return GP5_LED(0,0,0);
+    return (unsigned)rgb[loop_state];
+}
 unsigned fw_active(void)
 {
     unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
+    if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
     if(globals.footswitch_ctl && (view==CHAIN || view==STOMP)){unsigned i;on=0;
         for(i=0;i<6u;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;return led_colour(on);}
     if(!tap_tempo_on())return led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */

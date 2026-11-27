@@ -201,6 +201,7 @@ static void fsw_midi(unsigned cc,unsigned value,uint32_t now)
         else return;
         led_dirty=1;led_changed_ms=now;++generation;return;
     }
+    if(cc==42u){loop_state=value<=5u?value:0u;loop_state_ms=now;return;}   /* the website's looper, shown on the light */
     if(cc>=16u && cc<=27u){fsw_def[cc-16u]=(uint8_t)value;fsw_got|=1u<<(cc-16u);return;}
     if(cc==30u || cc==31u){fsw_def[cc-16u]=(uint8_t)value;return;}               /* the pair's b and c */
     if(cc>=33u && cc<=37u){fsw_def[12]=(uint8_t)(cc-32u);fsw_def[13]=(uint8_t)value;fsw_got|=0x1000u;return;}
