@@ -1,5 +1,6 @@
 // AudioWorklet of the website's looper: runs LoopEngine and the footswitch map on the audio clock, so a press acts on the
-// exact block it arrives in. The page sends commands and presses; this posts the state about 20 times a second.
+// exact block it arrives in. The page sends commands and presses; this posts the state about 20 times a second, and
+// answers export, save and restore with the data.
 import { LoopEngine, LoopController } from './looper_engine.js?v=1.9.1';
 
 class LooperProcessor extends AudioWorkletProcessor {
@@ -24,10 +25,24 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'redo': e.redo(i); break;
         case 'clear': e.clear(i); break;
         case 'reverse': e.reverse(i); break;
+        case 'half': e.half(i); break;
         case 'mute': e.mute(i); break;
+        case 'cut': e.setCut(i, m.v); break;
         case 'stopAll': e.stopAll(); break;
         case 'playAll': e.playAll(); break;
         case 'clearAll': e.clearAll(); break;
+        case 'section': e.section(m.i); break;
+        case 'drumStart': e.drumStart(); break;
+        case 'drumStop': e.drumStop(); break;
+        case 'drumToggle': e.drumToggle(m.p, m.s); break;
+        case 'drumClear': e.drumClear(); break;
+        case 'drumPreset': e.drumPreset(m.rows); break;
+        case 'drumVol': e.drum.vol = Math.max(0, Math.min(1, Number(m.v))); break;
+        case 'drumBars': if (!e.len) e.drum.bars = [1, 2, 4].includes(m.v) ? m.v : 1; break;
+        case 'drumMode': this.ctl.drum = !this.ctl.drum; if (this.ctl.drum) e.drumStart(); this.port.postMessage({ event: 'drum' }); break;
+        case 'export': this.port.postMessage({ exported: e.exportTracks() }); break;
+        case 'save': this.port.postMessage({ session: e.serialize() }); break;
+        case 'restore': this.port.postMessage({ restored: e.restore(m.session) }); break;
       }
       this.post(true);
     };
@@ -35,7 +50,7 @@ class LooperProcessor extends AudioWorkletProcessor {
   post(now) {
     if (!now && currentFrame < this.next) return;
     this.next = currentFrame + sampleRate / 20;
-    this.port.postMessage({ state: { ...this.engine.snapshot(), sel: this.ctl.sel } });
+    this.port.postMessage({ state: { ...this.engine.snapshot(), sel: this.ctl.sel, drumMode: this.ctl.drum, drumPage: this.ctl.page } });
   }
   process(inputs, outputs) {
     const out = outputs[0];

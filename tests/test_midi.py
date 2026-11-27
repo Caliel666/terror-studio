@@ -161,6 +161,8 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_advance(600);self.assertEqual(c.ge_led(),normal)                           # 2.5 s of silence: back to the effect
         c.ge_midi(11,0xbf,42,4);c.ge_midi(11,0xbf,42,0);self.assertEqual(c.ge_led(),normal)   # 0: looper off
         c.ge_midi(11,0xbf,42,9);self.assertEqual(c.ge_led(),normal)                     # unknown state: off
+        c.ge_midi(11,0xbf,42,6);self.assertEqual(c.ge_led(),LED(18,0,32))               # drum mode: purple
+        c.ge_midi(11,0xbf,43,64);c.ge_midi(11,0xbf,44,5);self.settle(3)                 # position and track/section: the screen redraws
     def test_footswitch_control_alternates_two_values(self):
         c=self.c;MIX=(4,32,127,0)
         self.fsw_press(0,tap=MIX);self.fsw_release(0);self.settle(40);first=self.slot(0)['values'][0]

@@ -2,9 +2,9 @@
   {
     "id": "frost",
     "title": "Terror Studio",
-    "version": "1.0",
+    "version": "1.1",
     "file": "TerrorStudio_GP5.bin",
-    "sha256": "50f54ab4fcfb8bd763745f45336d478ef31ede8c9d256e8caac085b6fa95b044",
-    "description": "Frost 0.1.0 with Terror Studio: footswitch gestures and the B+C pair, GP-5 light colours, the looper light and the Terror Studio startup logo."
+    "sha256": "70d2c9a2401d7463af2da64539ee26c3f5954c7042a486e78aa1a20c5548a373",
+    "description": "Frost 0.1.0 with Terror Studio: footswitch gestures and the B+C pair, GP-5 light colours, the looper on the light and screen, and the Terror Studio startup logo."
   }
 ]

@@ -13,7 +13,12 @@ O Terror Studio é feito sobre o **[Frost](https://github.com/freelender/frost-g
   - 4 faixas sincronizadas.
   - Desfazer e refazer ilimitado por faixa, emendas sem clique e compensação do atraso da USB.
   - Contagem antes de gravar, andamento por TAP, loop ajustado a compassos inteiros e metrônomo.
-  - Reverso e mudo.
+  - Reverso, meia velocidade (uma oitava abaixo), filtro, mudo, decay na sobreposição e parada com fade.
+  - Faixas que começam no próximo compasso e podem ter 1, 2, 4 ou 8 vezes o tamanho do loop.
+  - **Seções A, B e C** (verso, refrão, ponte), trocadas no fim do loop.
+  - **Máquina de bateria**: 9 peças sintetizadas, grade de 16 passos por compasso, batidas prontas. No **modo bateria**, os pés tocam as peças e gravam o padrão.
+  - Exportar a mixagem ou as faixas em WAV e salvar/abrir a sessão no navegador.
+  - Na GP-5: o LED e a tela mostram o looper (estado, posição, faixa e seção).
 - **Controlador de pé M-VAVE Chocolate Plus** (página Controlador):
   - Configuração visual pelo navegador.
   - Três ações por botão: pisada, pisada dupla e segurar 2 s.

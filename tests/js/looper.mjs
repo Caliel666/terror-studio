@@ -76,7 +76,8 @@ c.press(1); c.release(1); assert.equal(c.sel, 0); step(500);                 // 
 c.press(0); c.release(0); step(500); assert.equal(e.trackState(0), 'play');  // A on a stopped track: play
 c.press(0); step(2100); c.release(0);                       // A held while playing: the overdub it started goes, then undo
 assert.equal(e.tracks[0].layers.length, 1); assert.equal(e.trackState(0), 'play'); assert.equal(e.tracks[0].redo.length, 1);
-c.press(3); step(2100); c.release(3); assert.deepEqual(events, ['tuner']); assert.equal(e.tracks[0].muted, false, 'the hold took the mute back');
+c.press(3); step(2100); c.release(3); assert.deepEqual(events, ['drum']); assert.equal(c.drum, true, 'D held: drum mode'); assert.equal(e.tracks[0].muted, false, 'the hold took the mute back');
+c.press(3); step(2100); c.release(3); assert.equal(c.drum, false, 'D held again: back to Loop mode');
 c.press(1); c.release(1); step(100); c.press(1); c.release(1); step(10);     // B double: stop all
 assert.equal(e.trackState(0), 'stop'); assert.equal(c.sel, 0, 'the double press took back the track change');
 c.press(1); step(2100); c.release(1); assert.equal(e.tracks[0].layers.length, 2, 'B held: redo');
@@ -109,4 +110,64 @@ e = new LoopEngine(RATE, 2); const fast = new LoopController(e, () => {});
 for (let k = 0; k < 6; k++) { fast.press(3); fast.release(3); run(e, e.t + 300); }   // 200 bpm: taps closer than a double press
 assert.equal(e.bpm, 200);
 
-console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo and footswitch gestures checked');
+// ---- New tracks: on the next bar, and 1, 2, 4 or 8 loops long. 120 bpm, 4/4: a bar is 2000 frames; the loop is one bar.
+const { MULTS, PIECES, DRUM_PAGES } = await import(new URL(`looper_engine.js?v=${version}`, root));
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4, quantize: true, qstart: true });
+run(e, 100, sig); e.record(0, 100); run(e, 2100, sig); e.record(0, 2100); e.close(0, 2100);
+assert.equal(e.len, 2000);
+run(e, 2600, sig); e.record(1, 2600);                                       // half a bar in: waits for the next bar (4100)
+assert.equal(e.trackState(1), 'arm'); assert.equal(e.tracks[1].writer.start, 4100);
+run(e, 4150, sig); assert.equal(e.trackState(1), 'rec');
+run(e, 8000, sig); e.record(1, 8000);                                       // 1.95 loops: rounded to 2, then overdub
+assert.equal(e.tracks[1].mult, 2); assert.equal(e.tracks[1].layers[0][0].length, 4000);
+assert.ok(MULTS.includes(e.tracks[1].mult));
+run(e, 8200, sig); near(e.tracks[1].layers[0][0][((5000 - 100) % 4000)], sig(5000), 'the 2-loop track holds its second loop');
+// Half speed plays the track an octave down: each sample twice.
+e.stop(1); const hk = e.tracks[0]; e.half(0); const halfOut = run(e, 9000);
+const hp = Math.floor((((8900 - e.anchor + OUT) % 4000) + 4000) % 4000 / 2); near(halfOut[8900], hk.mix[0][hp], 'half speed');
+e.half(0);
+// Decay: each turn of an overdub makes the older layers quieter.
+e.setTempo({ decay: 0.5 }); const before = e.tracks[0].mix[0][500];
+e.record(0, 9000); run(e, 11100); e.record(0, 11100);                        // one full turn of overdub (silent input)
+assert.ok(Math.abs(e.tracks[0].mix[0][500]) < Math.abs(before) * 0.75, 'the older layer decayed');
+e.setTempo({ decay: 1 });
+
+// ---- Sections: B has its own tracks; a change waits for the end of the playing loop.
+e.section(1, 11200); assert.equal(e.cur, 0); assert.equal(e.nextSec, 1);
+const left = ((e.anchor - e.t - OUT) % e.len + e.len) % e.len;
+run(e, e.t + left + 20); assert.equal(e.cur, 1, 'section B after the loop end'); assert.equal(e.len, 0);
+e.record(0); run(e, e.t + 1000, sig); e.record(0); e.close(0);
+assert.equal(e.len, 2000, 'B has its own loop'); e.section(0); assert.equal(e.nextSec, 0);
+run(e, e.t + 2100); assert.equal(e.cur, 0); assert.equal(e.tracks[1].mult, 2, 'A kept its tracks');
+
+// ---- Drums: a pattern plays on its steps; drum mode writes footswitch hits on the nearest step.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4 });
+e.drumStart(0); assert.equal(e.len, 2000, 'drums without a loop: one bar'); assert.equal(e.drumSteps(), 16);
+e.drumToggle(0, 0); e.drumToggle(1, 4);
+const drums = run(e, 2100);
+const firstBeat = (e.anchor - OUT), snareAt = firstBeat + 4 * 125;
+assert.ok(Math.abs(drums[firstBeat + 5]) > 0.01, 'the kick on step 1');
+assert.ok(Math.abs(drums[snareAt + 5]) > 0.01, 'the snare on step 5');
+const dc = new LoopController(e, () => {});
+dc.press(3); run(e, e.t + 2100); dc.release(3); dc.tick();                   // (D press: next set; the hold timing runs on the engine clock)
+let ev = []; const dc2 = new LoopController(e, x => ev.push(x));
+dc2.press(3); for (let k = 0; k < 22; k++) { dc2.tick(); run(e, e.t + 100); } dc2.release(3);
+assert.equal(dc2.drum, true); assert.deepEqual(ev, ['drum']);
+const hitAt = e.t + ((e.anchor + 8 * 125 - 20 - e.t) % 2000 + 2000) % 2000;   // just before step 9 of the next pass
+run(e, hitAt); dc2.press(1); dc2.release(1);                                // B = snare (first set)
+assert.equal(e.drum.pat[1 * 128 + 8], 1, 'the hit landed on step 9'); assert.equal(e.drum.skip.length, 1, 'and will not double');
+assert.equal(DRUM_PAGES[0][1], 1); assert.equal(PIECES.length, 9);
+dc2.press(3); dc2.release(3); assert.equal(dc2.page, 1, 'D: the next set of drums'); run(e, e.t + 500);
+dc2.press(3); dc2.release(3); run(e, e.t + 100); dc2.press(3); dc2.release(3);   // D twice: clear the pattern
+assert.equal(e.drum.pat.some(v => v), false);
+
+// ---- Export, save and restore.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT);
+run(e, 100, sig); e.record(0, 100); run(e, 600, sig); e.record(0, 600); e.close(0, 600); run(e, 700, sig);
+const ex = e.exportTracks(); assert.equal(ex.tracks[0].mix[0].length, 500); assert.equal(ex.tracks[1], null);
+const saved = JSON.parse(JSON.stringify(e.serialize(), (k, v) => (v instanceof Float32Array ? Array.from(v) : v)));
+const back = new LoopEngine(RATE, 2); assert.equal(back.restore(saved), true);
+assert.equal(back.len, 500); near(back.tracks[0].mix[0][300], e.tracks[0].mix[0][300], 'restored');
+assert.equal(new LoopEngine(44100, 2).restore(saved), false, 'another sample rate is refused');
+
+console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, drum mode, export and sessions checked');
