@@ -15,7 +15,7 @@ class PagesTests(unittest.TestCase):
         else:self.assertNotEqual(r.returncode,0,r.stdout)
         return r
     def release_args(self,version=VERSION):
-        image=self.work/f'Frost_GP5_{version}.bin';shutil.copy2(IMAGE,image)
+        image=self.work/f'TerrorStudio_GP5_{version}.bin';shutil.copy2(IMAGE,image)
         sums=self.work/'SHA256SUMS.txt';sums.write_text(hashlib.sha256(image.read_bytes()).hexdigest()+'  '+image.name+'\n',encoding='utf-8')
         return image,sums,('--firmware',image,'--checksums',sums,'--version',version)
     def test_editor_only_is_portable_and_cannot_advertise_firmware(self):
@@ -35,6 +35,11 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(row['file'],image.name);self.assertEqual(row['version'],VERSION)
         self.assertEqual((self.out/'firmware'/image.name).read_bytes(),image.read_bytes())
         self.assertEqual(row['sha256'],hashlib.sha256(image.read_bytes()).hexdigest())
+    @unittest.skipUnless(IMAGE,'FROST_TEST_FIRMWARE needed for release-image checks')
+    def test_terror_build_of_the_embedded_version_is_bundled(self):
+        image,sums,args=self.release_args(VERSION+'-terror.1');self.run_stage(*args)
+        row=json.loads((self.out/'firmware/manifest.json').read_text(encoding='utf-8'))[0]
+        self.assertEqual((row['file'],row['version'],row['title']),(image.name,VERSION+'-terror.1','Terror Studio'))
     @unittest.skipUnless(IMAGE,'FROST_TEST_FIRMWARE needed for release-image checks')
     def test_wrong_checksum_or_duplicate_checksum_is_rejected(self):
         for duplicate in (False,True):

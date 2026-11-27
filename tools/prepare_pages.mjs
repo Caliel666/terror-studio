@@ -19,13 +19,14 @@ export async function preparePages({ out, firmware, checksums, version }) {
   if (exists) throw new Error('Output already exists; choose a fresh directory');
   let verified = null;
   if (firmware || checksums || version) {
-    if (!firmware || !checksums || !/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(version || ''))
+    if (!firmware || !checksums || !/^\d+\.\d+\.\d+(?:-beta\.\d+)?(?:-terror\.\d+)?$/.test(version || ''))
       throw new Error('--firmware, --checksums and --version must be supplied together');
-    const name = `Frost_GP5_${version}.bin`;
+    // Terror Studio releases: TerrorStudio_GP5_<version>.bin; an optional -terror.N names our build of that Frost version.
+    const name = `TerrorStudio_GP5_${version}.bin`, base = version.replace(/-terror\.\d+$/, '');
     if (path.basename(firmware) !== name) throw new Error('Release filename must match the requested version');
     const bytes = new Uint8Array(await readFile(firmware));
     const { id, sha } = await identifyVerified(bytes);
-    if (id.kind !== 'frost' || id.version !== version || id.lines.map(x => x.name).join(',') !== 'dsp,dsp-data,app')
+    if (id.kind !== 'frost' || id.version !== base || id.lines.map(x => x.name).join(',') !== 'dsp,dsp-data,app')
       throw new Error('Release firmware identity, version or sections do not match');
     const rows = (await readFile(checksums, 'utf8')).split(/\r?\n/).filter(Boolean)
       .map(line => /^([a-fA-F0-9]{64})\s+\*?(.+)$/.exec(line));
