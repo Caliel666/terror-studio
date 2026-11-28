@@ -525,3 +525,8 @@ dialog.welcome::backdrop { background: #000b; backdrop-filter: blur(3px); }
 .welcomenote { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
 .welcomeactions { display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 760px) { .welcomegrid { grid-template-columns: 1fr; } .welcomehead { flex-direction: column; align-items: flex-start; } }
+/* Share: beside the preset name in the Editor, and "straight from the GP-5" in the publish form */
+.editor-heading .presetnav > .btn.presetshare { width: auto; padding: 0 14px; }
+.cmfrom { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 4px; }
+.cmfrom[hidden] { display: none; }
+.cmfrom select { min-width: 260px; max-width: 100%; }
