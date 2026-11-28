@@ -32,6 +32,10 @@ assert.deepEqual({ ...p }, { client_id: 't3k_pub_x', redirect_uri: 'http://local
 const ir = Object.fromEntries(new URL(T.authorizeUrl({ client: 'k', redirect: 'r', challenge: 'c', state: 's', kind: 'cabs' })).searchParams);
 assert.equal(ir.format, 'ir'); assert.equal(ir.architecture, undefined); assert.equal(ir.gears, undefined);
 
+// Connecting the account only (the studio then browses natively): no prompt, no catalog filters.
+const conn = Object.fromEntries(new URL(T.authorizeUrl({ client: 'k', redirect: 'r', challenge: 'c', state: 's', kind: 'amps', connect: true })).searchParams);
+assert.deepEqual(Object.keys(conn).sort(), ['client_id', 'code_challenge', 'code_challenge_method', 'redirect_uri', 'response_type', 'state']);
+
 // The site ships only the publishable key, never a secret one (t3k_cs_…).
 assert.match(T.CLIENT_ID, /^(t3k_pub_[\w-]+)?$/, 'only a publishable key belongs in the site');
 assert.equal(T.clientId(), T.CLIENT_ID);
@@ -83,6 +87,18 @@ const p3 = { closed: false, location: {}, close() {} };
 const closed = T.selectTone('cabs', { open: () => p3 }); await new Promise(r => setTimeout(r, 20)); p3.closed = true;
 assert.deepEqual(await closed, { canceled: true, closed: true });
 
+// Embedded in the studio: the catalog loads in the page's frame, no window is opened, and the same callback answers.
+const frame = { src: '' };
+const embedded = T.selectTone('cabs', { frame, open: () => assert.fail('no window when embedded') });
+await new Promise(r => setTimeout(r, 20));
+assert.match(frame.src, /^https:\/\/www\.tone3000\.com\/api\/v1\/oauth\/authorize\?.*format=ir/);
+relay({ type: 't3k_callback', code: 'C2', state: JSON.parse(sessionStorage.getItem('terror.t3k.pkce')).state, tone_id: '77' });
+assert.deepEqual(await embedded, { toneId: '77', canceled: false });
+// Closing the panel (the abort signal) ends the wait without a result.
+const ctl = new AbortController(), stopped = T.selectTone('amps', { frame: { src: '' }, signal: ctl.signal });
+ctl.abort();
+assert.deepEqual(await stopped, { canceled: true, closed: true });
+
 // API calls carry the Bearer token; the tone and only its A2 models; downloads named after tone and model.
 const tone = await T.getTone(42);
 assert.match(calls.at(-1).href, /\/api\/v1\/tones\/42\?architecture=2$/); assert.equal(calls.at(-1).auth, 'Bearer A1');
@@ -94,6 +110,8 @@ assert.equal(file.name, 'Plexi 1968 Gain 3.nam'); assert.equal(calls.at(-1).href
 // Only tones the GP-5 can use appear in the lists.
 assert.equal((await T.library('favorited', 'amps')).length, 1);
 assert.equal((await T.library('favorited', 'cabs')).length, 1);
+await T.library('trending', 'amps', 'amp-cab').catch(() => {});
+assert.match(calls.at(-1).href, /\/api\/v1\/tones\/trending\?gear=amp-cab$/);
 
 // An access token near its expiry is refreshed first (the refresh token is kept when none comes back).
 localStorage.setItem('terror.t3k.tokens', JSON.stringify({ ...T.tokens(), expires_at: Date.now() + 10000 }));

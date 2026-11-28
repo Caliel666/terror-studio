@@ -31,10 +31,11 @@ const random = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
 
 /** The authorize URL of the Select flow, scoped to what the GP-5 can load. kind: 'amps' (NAM A2 amps, amps with
  *  cab, pedals) or 'cabs' (IRs). */
-export function authorizeUrl({ client, redirect, challenge, state, kind, preview = true }) {
+export function authorizeUrl({ client, redirect, challenge, state, kind, preview = true, connect = false }) {
   const u = new URL('/api/v1/oauth/authorize', API), p = u.searchParams;
   p.set('client_id', client); p.set('redirect_uri', redirect); p.set('response_type', 'code');
   p.set('code_challenge', challenge); p.set('code_challenge_method', 'S256'); p.set('state', state);
+  if (connect) return u.href;                                   // only connect the account: the studio browses natively
   p.set('prompt', 'select_tone'); p.set('menubar', 'true');
   if (preview) p.set('preview', 'true');
   if (kind === 'cabs') p.set('format', 'ir');
@@ -57,26 +58,32 @@ async function tokenCall(body) {
   return fromResponse(data);
 }
 
-// ---- the Select flow in a popup ----
-/** Open the popup synchronously (inside the click, so it is never blocked), then point it at TONE3000.
- *  Resolves with { toneId, canceled } once the user picks or closes it; rejects with T3kError. */
-export function selectTone(kind, { open = (url, name, features) => window.open(url, name, features) } = {}) {
+// ---- the Select flow: embedded in the page (an iframe the view provides), or in a popup ----
+/** frame: an <iframe> already on the page, where TONE3000's catalog opens inside the studio. Without it, a popup is
+ *  opened synchronously (inside the click, so it is never blocked). signal (AbortSignal) ends the wait.
+ *  Resolves with { toneId, canceled } once the user picks or closes; rejects with T3kError. */
+export function selectTone(kind, { frame = null, signal = null, connect = false, open = (url, name, features) => window.open(url, name, features) } = {}) {
   const client = clientId();
   if (!client) return Promise.reject(new T3kError('not_configured'));
-  const w = 520, h = 760, left = Math.round(screenX + (outerWidth - w) / 2), top = Math.round(screenY + (outerHeight - h) / 2);
-  const popup = open('about:blank', 't3k_select', `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-  if (!popup) return Promise.reject(new T3kError('popup_blocked'));
+  let popup = null;
+  if (!frame) {
+    const w = 520, h = 760, left = Math.round(screenX + (outerWidth - w) / 2), top = Math.round(screenY + (outerHeight - h) / 2);
+    popup = open('about:blank', 't3k_select', `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+    if (!popup) return Promise.reject(new T3kError('popup_blocked'));
+  }
   return new Promise((resolve, reject) => {
     const verifier = random(32), state = random(16), redirect = redirectUri();
     try { sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state, redirect })); } catch { /* kept in memory below */ }
     let done = false;
     const bc = 'BroadcastChannel' in globalThis ? new BroadcastChannel(CHANNEL) : null;
-    const finish = () => { done = true; removeEventListener('message', onMessage); bc?.close(); clearInterval(watch); };
+    const finish = () => { done = true; removeEventListener('message', onMessage); bc?.close(); clearInterval(watch); signal?.removeEventListener('abort', onAbort); };
+    const onAbort = () => { if (done) return; finish(); try { popup?.close(); } catch { /* gone */ } resolve({ canceled: true, closed: true }); };
+    signal?.addEventListener('abort', onAbort);
     const onMessage = async e => {
       const m = e.data;
       if (done || m?.type !== 't3k_callback' || (e.origin && e.origin !== location.origin)) return;
       finish();
-      try { if (!popup.closed) popup.close(); } catch { /* already gone */ }
+      try { if (popup && !popup.closed) popup.close(); } catch { /* already gone */ }
       if (m.state !== state) return reject(new T3kError('state_mismatch'));
       if (m.canceled && !m.code) return resolve({ canceled: true });
       if (m.error) return reject(new T3kError(m.error));
@@ -88,10 +95,11 @@ export function selectTone(kind, { open = (url, name, features) => window.open(u
     };
     addEventListener('message', onMessage);
     if (bc) bc.onmessage = onMessage;
-    const watch = setInterval(() => { if (!done && popup.closed) { finish(); resolve({ canceled: true, closed: true }); } }, 600);
+    const watch = popup ? setInterval(() => { if (!done && popup.closed) { finish(); resolve({ canceled: true, closed: true }); } }, 600) : null;
     challengeOf(verifier).then(challenge => {
       if (done) return;
-      try { popup.location.href = authorizeUrl({ client, redirect, challenge, state, kind }); }
+      const url = authorizeUrl({ client, redirect, challenge, state, kind, connect });
+      try { if (frame) frame.src = url; else popup.location.href = url; }
       catch { finish(); reject(new T3kError('popup_blocked')); }
     });
   });
@@ -128,8 +136,11 @@ export async function compatibleModels(tone) {
   return (page.data || []).filter(m => tone.format === 'ir' || String(m.architecture_version) === '2');
 }
 /** Bounded lists allowed to free integrations, keeping only tones the GP-5 can load. */
-export async function library(which, kind) {
-  const path = which === 'trending' || which === 'latest' ? `/api/v1/tones/${which}` : `/api/v1/tones/${which}?page_size=25`;
+/** Connect the TONE3000 account once (a small window; quick when already signed in there). The studio then browses
+ *  natively with the bounded lists. Resolves { connected }. */
+export const connectAccount = opts => selectTone('amps', { ...opts, connect: true }).then(r => ({ connected: connected(), canceled: r.canceled && !connected() }));
+export async function library(which, kind, gear = '') {
+  const path = which === 'trending' ? `/api/v1/tones/trending${gear ? '?gear=' + encodeURIComponent(gear) : ''}` : which === 'latest' ? '/api/v1/tones/latest' : `/api/v1/tones/${which}?page_size=25`;
   const d = await json(path);
   return (d.data || []).filter(t => fits(t, kind));
 }
