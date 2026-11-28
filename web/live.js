@@ -279,15 +279,19 @@ export class LiveView {
     }
     this.outMode = undefined;                          // read the pedal's OUTPUT MODE again
     await this.act(async () => {
-      const add = async s => await this.live.setType(s, NAM) && await this.live.setEnabled(s, true) ? s : null;
+      // After a block changes, the pedal fades and commits the new chain for a moment and refuses the next
+      // edit meanwhile: each step is tried again for up to ~3 s.
+      const again = async fn => { for (let i = 0; i < 20; i++) { if (await fn()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
+      const add = async s => await again(() => this.live.setType(s, NAM)) && await again(() => this.live.setEnabled(s, true)) ? s : null;
       let a = nams[0], b = nams[1];
       if (a == null && (a = await add(empties.shift())) == null) return false;
+      if (nams[0] === a && !c.enabled[a] && !await again(() => this.live.setEnabled(a, true))) return false;   // both play
       if (b == null && (b = await add(empties.shift())) == null) return false;
       const now = (await this.live.chain())?.order || c.order, order = now.filter(s => s !== b);
       order.splice(order.indexOf(a) + 1, 0, b);
-      if (order.join() !== now.join() && !await this.live.setOrder(order)) return false;
+      if (order.join() !== now.join() && !await again(() => this.live.setOrder(order))) return false;
       this.selected = b;
-      return this.live.setParam(b, STEREO, 1);
+      return again(() => this.live.setParam(b, STEREO, 1));
     }, 'dual', true);
   }
   clearDrag() {
