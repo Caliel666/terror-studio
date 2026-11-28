@@ -6,7 +6,7 @@
 
 /** The publishable key from tone3000.com → Settings → API Keys. Empty: the integration explains it is not set up.
  *  localStorage 'terror.t3k.key' overrides it, to try a key before it is committed. */
-export const CLIENT_ID = '';
+export const CLIENT_ID = 't3k_pub_5g-n8iOgdXJLuhi1hDJRBL4iPF-dZv9o';
 export const API = 'https://www.tone3000.com';
 const TOKENS = 'terror.t3k.tokens', PKCE = 'terror.t3k.pkce', CHANNEL = 'terror_t3k';
 

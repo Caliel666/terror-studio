@@ -32,8 +32,9 @@ assert.deepEqual({ ...p }, { client_id: 't3k_pub_x', redirect_uri: 'http://local
 const ir = Object.fromEntries(new URL(T.authorizeUrl({ client: 'k', redirect: 'r', challenge: 'c', state: 's', kind: 'cabs' })).searchParams);
 assert.equal(ir.format, 'ir'); assert.equal(ir.architecture, undefined); assert.equal(ir.gears, undefined);
 
-// Without a key the flow says so instead of opening anything.
-await assert.rejects(T.selectTone('amps', { open: () => assert.fail('no window without a key') }), e => e.code === 'not_configured');
+// The site ships only the publishable key, never a secret one (t3k_cs_…).
+assert.match(T.CLIENT_ID, /^(t3k_pub_[\w-]+)?$/, 'only a publishable key belongs in the site');
+assert.equal(T.clientId(), T.CLIENT_ID);
 localStorage.setItem('terror.t3k.key', 't3k_pub_test');
 assert.equal(T.clientId(), 't3k_pub_test');
 // A blocked popup is reported, not ignored.
