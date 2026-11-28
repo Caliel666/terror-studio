@@ -298,6 +298,7 @@ export default {
     'Preset deleted.': 'Preset apagado.',
     'No presets yet. Save one from the Live editor or on the pedal: PRESETS → SAVE.': 'Nenhum preset ainda. Salve um pelo Editor ao vivo ou no pedal: PRESETS → SAVE.',
     'Saving a preset': 'Salvando um preset',
+    'the preset could not be read': 'não foi possível ler o preset',
     'The preset is written to the pedal.': 'O preset é gravado no pedal.',
     'Importing a preset': 'Importando um preset',
     'Backing up': 'Fazendo backup',
