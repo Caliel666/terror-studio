@@ -23,11 +23,13 @@
  * (each effect alone on the pedal with the slot-load meter, while playing). */
 #include "engine/metadata.h"
 #include "engine/hot_code.h"
+#include "engine/stereo.h"
 /* Table and estimate live in dsp-data flash (FROST_XDATA/FROST_XCODE): DSP
  * code flash has no room, and they run only on a route/preset request.
  * Include from exactly one translation unit (firmware/protocol/slots.c). */
 #define FROST_LOAD_BASE_CYCLES 20000u
 #define FROST_LOAD_BUDGET_DEFAULT 250000u   /* ~90% of the block deadline */
+#define FROST_LOAD_STEREO_CYCLES 2100u      /* the stereo output stage (PING note below) */
 #ifndef FROST_LOAD_BUDGET_CYCLES
 #define FROST_LOAD_BUDGET_CYCLES FROST_LOAD_BUDGET_DEFAULT
 #endif
@@ -69,9 +71,15 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={61400,63500,81600,9700
 uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes);
 FROST_XCODE uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
 {
-    unsigned i;uint32_t sum=FROST_LOAD_BASE_CYCLES;
-    for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS)
+    unsigned i,amps=0;uint32_t sum=FROST_LOAD_BASE_CYCLES,eqs=0;
+    for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS){
         sum+=types[i]==FROST_RV6 && modes && modes[i]<5u?frost_load_rv6_mode[modes[i]]:frost_load_cost[types[i]];
+        amps+=types[i]==FROST_FCM;if(frost_type_side_shadow(types[i]))eqs+=frost_load_cost[types[i]];
+    }
+    /* Terror dual AMP (engine/stereo.h): with two AMP blocks the pair may play,
+     * whatever their STEREO setting now (an edit is not re-checked): count the
+     * stereo output stage and every EQ filtering the side a second time. */
+    if(amps>=2u)sum+=FROST_LOAD_STEREO_CYCLES+eqs;
     return sum;
 }
 static inline uint32_t frost_load_estimate(const unsigned *types){return frost_load_estimate_modes(types,0);}

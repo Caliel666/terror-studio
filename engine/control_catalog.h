@@ -140,7 +140,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type>=FROST_DELUXE && type<=FROST_5150)return p==0?"PREAMP DRIVE":p==4?(type==FROST_AC30?"HIGHER = DARKER POWER TONE":"UPPER AMP RESPONSE"):p==5?"POWER DRIVE AND VOLUME":p==6?"OUTPUT TRIM / 50 = NOMINAL":"AMP HEAD ONLY / ADD IR CAB";
     if(type==FROST_GE7)return p==7?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
     if(type==FROST_CALI_EQ)return p==5?"OUTPUT LEVEL DB":"BAND GAIN DB / 0 = FLAT";
-    if(type==FROST_FCM)return p==0?"CAPTURE SLOT / 0 = DEFAULT":p==1?"INPUT DRIVE DB / 0 = AS CAPTURED":"50 = UNITY / APPROX OF NAM";
+    if(type==FROST_FCM)return p==0?"CAPTURE SLOT / 0 = DEFAULT":p==1?"INPUT DRIVE DB / 0 = AS CAPTURED":p==6?"1 = BESIDE AMP BEFORE: L / R":"50 = UNITY / APPROX OF NAM";
     if(FROST_IS("TIM") || (FROST_IS("RAT") && d->p[p].unit[0]=='M'))return "DELAY TIME IN MS";
     if(d->p[p].unit[0]=='H')return "SPEED IN HZ";
     if(FROST_IS("LEV") || FROST_IS("VOL") || FROST_IS("OUT"))return "50 = UNITY / NOMINAL";

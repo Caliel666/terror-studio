@@ -96,6 +96,8 @@ API unsigned lib_process(unsigned c,const float *x,float *y,unsigned n,unsigned 
  * returning left/right (mid +/- side) per 64-sample block like the pedal. */
 API void lib_stereo(unsigned output){frost_stereo_output=output;}
 API unsigned lib_side_state(void){return frost_side_slot|(frost_side_route_ok<<8);}
+/* Terror dual AMP: pair flag | first position+1 <<4 | second position <<8 | shadow mask <<12. */
+API unsigned lib_pair_state(void){return frost_side_pair|(frost_pair_at<<4)|(frost_pair_end<<8)|(frost_side_shadow<<12);}
 API unsigned lib_process_stereo(unsigned c,const float *x,float *l,float *r,unsigned n)
 {
     unsigned i,k,bad=0;

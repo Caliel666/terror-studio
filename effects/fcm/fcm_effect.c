@@ -18,34 +18,44 @@
 __attribute__((section(".large")))   /* zeroed at start-up = EMPTY */
 #endif
 FrostFcmRx frost_fcm_rx;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+__attribute__((section(".large")))
+#endif
+FrostFcmRx frost_fcm_rx_b;   /* Terror: record 1 */
 #ifdef FROST_OVERLAYS
 FrostFcmBlockFn frost_fcm_block_kernel=0;  /* set by frost_ovl_load to the loaded copy */
 #else
 FrostFcmBlockFn frost_fcm_block_kernel=frost_fcm_block;
 #endif
-/* from_rx: the workspace model is the received record (index loaded-1). */
-typedef struct { uint32_t loaded,epoch,from_rx; FcmiModel model; FcmiState st; float tone[2]; } FrostFcmWorkspace;
+/* from_rx: the workspace model is a received record (index loaded-1) whose
+ * CRC is crc. */
+typedef struct { uint32_t loaded,epoch,from_rx,crc; FcmiModel model; FcmiState st; float tone[2]; } FrostFcmWorkspace;
 typedef char frost_fcm_ws_fits[sizeof(FrostFcmWorkspace)<=sizeof(((FrostModulation *)0)->line)?1:-1];
 /* Cold: marks the workspace for (re)setup on the next audio call. */
 void frost_fcm_reset(FrostFcm *s){if(s->ring)s->ring->valid=0;}
-/* The received record, if it is HELD for this MODEL and structurally sane
- * (the handler checked its CRC at COMMIT). */
-FCMI_FN static const FcmiModel *held_model(unsigned index)
+/* A received record (either of the two), if one is HELD for this MODEL and
+ * structurally sane (the handler checked its CRC at COMMIT). */
+FCMI_FN static const FrostFcmRx *held_record(unsigned index)
 {
     const FrostFcmRx *r=&frost_fcm_rx;
+    if(r->state!=FROST_FCM_RX_HELD || r->index!=index)r=&frost_fcm_rx_b;
     if(r->state!=FROST_FCM_RX_HELD || r->index!=index)return 0;
     if(r->rec.model.n_pre>FCMI_MAX_SOS || r->rec.model.n_mid>FCMI_MAX_SOS || r->rec.model.n_post>FCMI_MAX_SOS)return 0;
-    return &r->rec.model;
+    return r;
 }
 FCMI_FN static FrostFcmWorkspace *setup(FrostFcm *s,const float *p)
 {
     FrostFcmWorkspace *w=(FrostFcmWorkspace *)(void *)&s->ring->line;unsigned idx=(unsigned)(p[0]+0.5f);
-    const FcmiModel *held=0;int reload=!s->ring->valid || w->loaded!=idx+1u;
-    /* A new epoch matters only if it changes what this MODEL plays. */
-    if(!reload && w->epoch!=frost_fcm_rx.epoch){held=held_model(idx);reload=w->from_rx || held;if(!reload)w->epoch=frost_fcm_rx.epoch;}
+    const FrostFcmRx *held=0;int reload=!s->ring->valid || w->loaded!=idx+1u;
+    /* A new epoch matters only if it changes what this MODEL plays (the other
+     * record of a dual AMP pair may have changed instead: no restart then). */
+    if(!reload && w->epoch!=frost_fcm_rx.epoch){
+        held=held_record(idx);reload=held?!(w->from_rx && w->crc==held->crc):(int)w->from_rx;
+        if(!reload)w->epoch=frost_fcm_rx.epoch;
+    }
     if(reload){
-        const FcmiModel *src=held?held:held_model(idx);const uint32_t *a;uint32_t *d;unsigned k;
-        w->from_rx=src!=0;if(!src)src=&frost_fcm_default_model;
+        const FrostFcmRx *rx=held?held:held_record(idx);const FcmiModel *src=rx?&rx->rec.model:0;const uint32_t *a;uint32_t *d;unsigned k;
+        w->from_rx=src!=0;w->crc=rx?rx->crc:0u;if(!src)src=&frost_fcm_default_model;
         a=(const uint32_t *)(const void *)src;d=(uint32_t *)(void *)&w->model;
         for(k=0;k<sizeof(FcmiModel)/4u;++k)d[k]=a[k];
         fcmi_reset(&w->st,&w->model);w->tone[0]=w->tone[1]=0.0f;w->loaded=idx+1u;w->epoch=frost_fcm_rx.epoch;s->ring->valid=1u;

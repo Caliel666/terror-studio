@@ -12,7 +12,7 @@
 static FrostModulation ws;static FrostFcm st;
 API unsigned fcm_record_bytes(void){return (unsigned)sizeof(FrostFcmRecord);}
 API unsigned fcm_model_bytes(void){return (unsigned)sizeof(FcmiModel);}
-API void fcm_rx_reset(void){unsigned i;uint8_t *b=(uint8_t *)&frost_fcm_rx;for(i=0;i<sizeof(frost_fcm_rx);++i)b[i]=0;}
+API void fcm_rx_reset(void){unsigned i;uint8_t *b=(uint8_t *)&frost_fcm_rx,*c=(uint8_t *)&frost_fcm_rx_b;for(i=0;i<sizeof(frost_fcm_rx);++i)b[i]=c[i]=0;}
 API void fcm_command(const uint8_t *p,unsigned n,uint8_t *reply){frost_fcm_command(p,n,reply);}
 API void fcm_reset_state(void){st.ring=&ws;frost_fcm_reset(&st);}
 API unsigned fcm_loaded(void){return ((const uint32_t *)(const void *)&ws.line)[0];}

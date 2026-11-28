@@ -194,6 +194,7 @@ export default {
     'Choose an effect to fill this block. A new block starts switched off.': 'Escolha um efeito para este bloco. Um bloco novo começa desligado.',
     'This effect has no settings.': 'Este efeito não tem ajustes.',
     'Cabinet selection requires the IR-control firmware update.': 'Escolher o gabinete exige a atualização de firmware com controle de IR.',
+    'STEREO ON: this NAM plays beside the NAM block right before it in the chain, that one on the left and this one on the right (with the output in MONO, the two are blended). EQ, delay, reverb and modulation after them keep the stereo; any other block after them folds it to mono.': 'STEREO ON: este NAM toca ao lado do bloco NAM logo antes dele na cadeia, aquele no lado esquerdo e este no direito (com a saída em MONO, os dois se misturam). EQ, delay, reverb e modulação depois deles mantêm o estéreo; qualquer outro bloco depois deles junta tudo em mono.',
     'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.': 'Arraste um knob para cima ou para baixo, ou role sobre ele (Shift: ajuste fino); clique duas vezes para o padrão, ou use as setas.',
     'Add a model…': 'Adicionar um modelo…',
     '00 · Built in': '00 · Embutido',
