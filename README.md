@@ -25,7 +25,7 @@ O Terror Studio é feito sobre o **[Frost](https://github.com/freelender/frost-g
   - B+C juntos alternam entre os modos **Efeitos** e **Loop**; os loops continuam tocando enquanto você troca de efeito.
   - Tutorial interativo na própria página.
 - **Cor do LED da GP-5**: escolhida no site ou no pedal (GLOBAL SETTINGS → DISPLAY). No modo Loop, o LED mostra o estado: gravando, sobrepondo ou tocando.
-- **Interface em português** (EN | PT) e **layout de pedaleira**, com skins.
+- **Interface em português** (menu de idiomas, com o inglês como padrão e um arquivo por idioma em `web/lang/`) e **layout de pedaleira**, com skins e cada bloco na cor da sua categoria, como na tela da GP-5.
 - **Comunidade sem login** (página Comunidade): loops, presets, modelos de amp e caixas com o nome de quem fez.
   - Cada navegador assina o que publica; o apelido é de quem usou primeiro.
   - Grave por cima do loop de alguém no Looper e a sua parte vira uma resposta.
