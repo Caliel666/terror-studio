@@ -32,6 +32,8 @@ O Terror Studio é feito sobre o **[Frost](https://github.com/freelender/frost-g
   - Cada loop tem um link que toca em qualquer navegador.
   - O primeiro envio de cada pessoa espera a aprovação do dono; denúncia esconde na hora.
   - Servidor: [community/](community/README.md) (Cloudflare, plano grátis).
+- **TONE3000 integrado** (páginas NAMs e IRs e Editor, em "Buscar no TONE3000"): o catálogo do [TONE3000](https://www.tone3000.com) abre numa janela própria (a GP-5 continua conectada), a pessoa entra só com o e-mail, ouve e escolhe; a captura NAM A2 ou o IR volta para o site e vai para a conversão e para a pedaleira, com o nome do criador e a licença guardados. Favoritos, baixados e em alta aparecem no próprio site.
+  - Para ativar: em tone3000.com → Settings → API Keys, criar a chave e cadastrar o endereço de retorno `https://felipe2tecnologia.github.io/terror-studio/t3k-callback.html` (o `localhost` já é aceito sem cadastro); depois pôr a chave pública (`t3k_pub_…`) em `CLIENT_ID`, no começo de [web/tone3000.js](web/tone3000.js). Sem a chave, os botões ficam escondidos.
 
 ## Documentação
 
