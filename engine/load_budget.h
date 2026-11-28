@@ -71,15 +71,15 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={61400,63500,81600,9700
 uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes);
 FROST_XCODE uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
 {
-    unsigned i,amps=0;uint32_t sum=FROST_LOAD_BASE_CYCLES,eqs=0;
+    unsigned i,amps=0;uint32_t sum=FROST_LOAD_BASE_CYCLES;
     for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS){
         sum+=types[i]==FROST_RV6 && modes && modes[i]<5u?frost_load_rv6_mode[modes[i]]:frost_load_cost[types[i]];
-        amps+=types[i]==FROST_FCM;if(frost_type_side_shadow(types[i]))eqs+=frost_load_cost[types[i]];
+        amps+=types[i]==FROST_FCM;
     }
     /* Terror dual AMP (engine/stereo.h): with two AMP blocks the pair may play,
      * whatever their STEREO setting now (an edit is not re-checked): count the
-     * stereo output stage and every EQ filtering the side a second time. */
-    if(amps>=2u)sum+=FROST_LOAD_STEREO_CYCLES+eqs;
+     * pair's mixing and the stereo output stage. */
+    if(amps>=2u)sum+=FROST_LOAD_STEREO_CYCLES;
     return sum;
 }
 static inline uint32_t frost_load_estimate(const unsigned *types){return frost_load_estimate_modes(types,0);}

@@ -373,7 +373,7 @@ export class LiveView {
     eff.params.forEach((p, i) => { if(d.type!==33 || i!==0)knobs.appendChild(this.field(s, i, p, d.values[i] ?? p.initial)); });
     if (eff.params.length) box.appendChild(knobs);
     // Terror dual AMP (engine/stereo.h): what STEREO does on a NAM block.
-    if (d.type === 33) box.appendChild(el('p', 'knobhint', 'STEREO ON: this NAM plays beside the NAM block right before it in the chain, that one on the left and this one on the right (with the output in MONO, the two are blended). EQ, delay, reverb and modulation after them keep the stereo; any other block after them folds it to mono.'));
+    if (d.type === 33) box.appendChild(el('p', 'knobhint', 'STEREO ON: this NAM plays beside the NAM block right before it in the chain, that one on the left and this one on the right (with the output in MONO, the two are blended). Delay, reverb and modulation after them keep the stereo; any other block after them, an EQ included, folds it to mono: use each NAM\'s own BASS, MIDDLE and TREBLE instead.'));
     box.appendChild(el('p', 'knobhint', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
   }
   modelField(s,value) {

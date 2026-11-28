@@ -1,7 +1,8 @@
 """Terror dual AMP (engine/stereo.h): two AMP (NAM) blocks side by side play in
 parallel, the first on the left and the second on the right, when the second
-one's STEREO is ON; blended in MONO output; EQ after the pair filters both
-sides; other blocks fold it to mono; a switched-off AMP hands its side to the
+one's STEREO is ON; blended in MONO output; delays, reverbs and modulation
+after the pair keep it, any other block (an EQ too) folds it to mono (each AMP
+has its own BASS/MIDDLE/TREBLE); a switched-off AMP hands its side to the
 other; PING plays mono beside a pair. The DSP holds two AMP records (one per
 block). Host evidence only; pedal DSP cost is measured separately."""
 import ctypes as ct,json,math,os,sys,unittest
@@ -69,21 +70,17 @@ class PairChain(unittest.TestCase):
         self.assertEqual(L,R);self.assertEqual(self.pair_state()[0],0)
         self.chain([FCM,EMPTY,FCM],{0:self.A,2:self.Bp});self.run_(sine(640))                 # an empty slot between: still a pair
         self.assertEqual(self.pair_state()[:3],(1,1,2))
-    def test_eq_after_the_pair_filters_both_sides(self):
-        c=self.c;eq={0:c.lib_bound(EQ,0,0),1:c.lib_bound(EQ,1,1)}
-        x=sine();ya=self.mono([FCM,EQ],{0:self.A,1:eq},x);yb=self.mono([FCM,EQ],{0:{1:9.0},1:eq},x)
-        self.c.lib_stereo(1);self.chain([FCM,FCM,EQ],{0:self.A,1:self.Bp,2:eq});L,R=self.run_(x)
-        self.assertEqual(self.pair_state(),(1,1,1,1<<2));self.assertEqual(self.side_state(),(6,1))
-        self.close(L[CUT:],ya[CUT:],what='left = EQ(first)');self.close(R[CUT:],yb[CUT:],what='right = EQ(second)')
+    def test_the_amps_own_tone_is_per_side(self):
+        x=sine();ya=self.mono([FCM],{0:{1:-6.0,3:-9.0}},x);yb=self.mono([FCM],{0:{1:9.0,5:6.0}},x)
+        self.c.lib_stereo(1);self.chain([FCM,FCM],{0:{1:-6.0,3:-9.0},1:{1:9.0,5:6.0,STEREO:1}});L,R=self.run_(x)
+        self.close(L[CUT:],ya[CUT:],what='left = first AMP with its BASS');self.close(R[CUT:],yb[CUT:],what='right = second AMP with its TREBLE')
     def test_other_blocks_after_the_pair_fold_or_keep_it(self):
         self.c.lib_stereo(1)
         self.chain([FCM,FCM,TS],{0:self.A,1:self.Bp});L,R=self.run_(sine())
         self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)                     # a drive after it: mono
         self.chain([FCM,FCM,RV6],{0:self.A,1:self.Bp});L,R=self.run_(sine())
         self.assertEqual(self.side_state(),(6,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
-        self.chain([FCM,FCM,EQ,EQ],{0:self.A,1:self.Bp});L,R=self.run_(sine())          # two EQs: both filter the side
-        self.assertEqual(self.pair_state()[3],(1<<2)|(1<<3));self.assertEqual(self.side_state(),(6,1))
-        self.chain([FCM,FCM,EQ,EQ,EQ],{0:self.A,1:self.Bp});L,R=self.run_(sine())       # a third: no shadow left, mono
+        self.chain([FCM,FCM,EQ],{0:self.A,1:self.Bp});L,R=self.run_(sine())             # an EQ after it: mono (no room to filter the side)
         self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)
     def test_a_switched_off_amp_hands_its_side_to_the_other(self):
         x=sine();self.c.lib_stereo(1);self.chain([FCM,FCM],{0:self.A,1:self.Bp});self.run_(x)
