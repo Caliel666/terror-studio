@@ -122,9 +122,9 @@ void frost_chain_process_with_amp(FrostChain *s,const float *input,float *output
  * Returns1 on success/empty call. In-place allowed. Caller must stop/recover
  * the stream on0; this function alone does not latch across calls. No heap/IO. */
 int frost_chain_process_guarded(FrostChain *s,const float *input,float *output,unsigned count,const FrostAmpStage *amp);
-/* Terror dual AMP (engine/stereo.h). Called by the guarded path every block;
- * exposed for host tests. frost_pair_at is the route position of the pair's
+/* Terror dual AMP (engine/stereo.h). Called by frost_side_route (and so on a
+ * STEREO edit); exposed for host tests. frost_pair_at is the route position of the pair's
  * first AMP plus one (0: no pair), frost_pair_end the position of its second. */
 extern unsigned frost_pair_at,frost_pair_end;
-void frost_pair_plan(FrostChain *s,const FrostAmpStage *amp);
+void frost_pair_plan(const FrostChain *s,const FrostAmpStage *amp);
 #endif
