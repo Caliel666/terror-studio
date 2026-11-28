@@ -1615,3 +1615,9 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 /* Guitar input icon: neon glow (bright core, blue bloom) */
 .chainend .guitaricon { color:#b8f3ff; filter:drop-shadow(0 0 1px #e6fbff) drop-shadow(0 0 3px #4ec3ff) drop-shadow(0 0 8px #4ec3ffcc) drop-shadow(0 0 16px #2a9fffaa); }
 .chainend:has(.guitaricon) span { text-shadow:0 0 6px #4ec3ff99; }
+
+/* Terror dual AMP: the chain's two forms (live.js chainMode). */
+.rigstage .rigbar { flex-wrap:wrap; row-gap:4px; }
+.chainmode { display:flex; align-items:center; gap:6px; flex-wrap:wrap; order:3; flex:1 1 100%; }
+.chainmode .btn[aria-pressed="true"] { background:#19436a; color:#e5f7ff; border-color:#3678a5; }
+.chainmode .micro { margin-left:6px; }

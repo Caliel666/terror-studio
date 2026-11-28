@@ -97,6 +97,12 @@
       <div id="live-panel" class="rig" hidden>
         <div class="rigstage">
           <div class="rigbar"><span class="micro" id="live-state">Select a block to edit it.</span>
+            <div class="chainmode" id="chain-mode" role="group" aria-label="Chain" hidden>
+              <span class="inputlabel">Chain</span>
+              <button type="button" class="btn small ghost" id="chain-standard" aria-pressed="true" title="Every block in series, as always">Standard</button>
+              <button type="button" class="btn small ghost" id="chain-dual" aria-pressed="false" title="Two NAM blocks side by side: the first on the left, the second on the right">Two NAM (L/R)</button>
+              <span class="micro" id="chain-mode-note"></span>
+            </div>
             <div class="savebar" id="savebox">
               <span class="savestate" id="save-state">No changes from this page yet.</span>
               <label><span class="inputlabel">Save as preset</span><select id="save-slot"></select></label>

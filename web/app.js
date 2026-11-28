@@ -134,6 +134,13 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   changed: () => { if (!state.op) refreshCurrent(); },   // the chain changed (maybe a preset switched on the pedal)
   confirm: (title, text) => ask(title, text, 'Remove', { danger: true }),
   lost: () => lost(),
+  // Terror dual AMP: GLOBAL SETTINGS -> OUTPUT MODE (byte 6 of glb-0: 0 mono, 1 stereo), null if unknown.
+  outMode: async () => {
+    if (state.mode !== 'frost' || !state.store) return null;
+    let group = null;
+    const ok = await exclusive('Reading the output mode', async () => { group = await state.store.readGroup('glb', 0); }, async () => {});
+    return ok && group ? group[6] : null;
+  },
 });
 function renderDirty() {
   const p = $('edit-state'), s = $('save-state'), live = state.mode === 'frost' || state.mode === 'demo';
