@@ -14,8 +14,11 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Group": "Grupo",
+    "Copy to every group": "Copiar para todos os grupos",
+    "A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set.": "A+B e C+D no controlador mudam o grupo dele (1 a 8). Cada grupo guarda a própria configuração: escolha aqui o que vai configurar.",
+    "Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.": "Põe a configuração do grupo mostrado nos 8 grupos. Nada é gravado antes de Gravar no controlador.",
     "The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.": "O controlador não está no modo Advanced Custom (pode estar em Program Change ou Custom Control): nesses modos ele ignora o que esta página grava. Clique em Gravar para mudar para Advanced Custom e pôr esta configuração nele.",
-    "Other groups of the controller are set up differently. A+B and C+D change its group, and there every footswitch sends something else (on a new Chocolate, PC 0: preset 01 at every press). Choose Write to put this setup in all 8 groups.": "Outros grupos do controlador estão configurados diferente. A+B e C+D trocam o grupo dele, e lá cada botão manda outra coisa (num Chocolate novo, PC 0: o preset 01 a cada pisada). Clique em Gravar para pôr esta configuração nos 8 grupos.",
     // "Send a diagnostic" (web/diagnostic.js)
     "Send a diagnostic": "Enviar diagnóstico",
     "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing is sent until you choose Send.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada é enviado antes de você clicar em Enviar.",
@@ -1086,6 +1089,13 @@ export default {
     '"{}" is on track 1. Record your part on another track, then share it from the Audio tab.': '"{0}" está na faixa 1. Grave a sua parte em outra faixa e depois compartilhe pela aba Áudio.',
     'Start the audio to open "{}" by {}': 'Ligue o áudio para abrir "{0}", de {1}',
     'Recording over "{}" by {}': 'Gravando por cima de "{0}", de {1}',
+    "Group {}": "Grupo {0}",
+    "Group {} · not written": "Grupo {0} · não gravado",
+    "Group {} · PC 0 on every footswitch": "Grupo {0} · PC 0 em todos os botões",
+    "The setup of group {} is now in every group. Choose Write to controller to keep it.": "A configuração do grupo {0} agora está em todos os grupos. Clique em Gravar no controlador para guardar.",
+    "Footswitch {} sent {text} (group {}), passed to the GP-5": "Botão {0} mandou {1} (grupo {2}), repassado para a GP-5",
+    "Footswitch {} sent {text} (group {})": "Botão {0} mandou {1} (grupo {2})",
+    // Looper page (looper_view.js, looper_engine.js)
     'Section {}': 'Seção {0}',
     '{} layer · ×{}': '{0} camada · ×{1}',
     '{} layers · ×{}': '{0} camadas · ×{1}',

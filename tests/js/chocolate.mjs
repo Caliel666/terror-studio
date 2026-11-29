@@ -153,11 +153,11 @@ assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)),
   assert.equal(groups.length, 8); assert.ok(groups.every(g => g.length === 4 && g.every(r => r.length === C.CHOC.RECORD)));
   assert.deepEqual(C.parseRecord(groups[0][2]), C.parseRecord(rec(2)), 'group 1 is what readSwitches reads');
   for (const g of groups.slice(1)) for (const r of g) assert.deepEqual(C.parseRecord(r), { mode: C.SINGLE, a: [{ channel: 1, type: 0, d1: 0, d2: 0 }], b: [] });
-  // Writing a setup to footswitch B of every group: each group then plays it.
-  const want = C.recordOfSetup(C.quickSetup({ ...D, id: 'next' }));
-  for (let g = 0; g < 8; g++) await link.write(C.recordAddress(1, g), C.buildRecord(groups[g][1], want));
+  // Each group keeps its own setup: footswitch B loads another preset in every group, and nothing else changes.
+  for (let g = 0; g < 8; g++) await link.write(C.recordAddress(1, g), C.buildRecord(groups[g][1], C.recordOfSetup(C.quickSetup({ ...D, id: 'preset', preset: 10 + g }))));
   const again = await link.readGroups();
-  assert.ok(again.every(g => C.recognize(C.setupOfRecord(C.parseRecord(g[1]))).id === 'next'), 'every group plays B as "next preset"');
+  again.forEach((g, k) => assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(g[1]))), { ...D, id: 'preset', preset: 10 + k }, `group ${k + 1} plays its own B`));
+  again.forEach((g, k) => [0, 2, 3].forEach(i => assert.deepEqual(g[i], groups[k][i], `group ${k + 1}, footswitch ${i}: untouched`)));
   assert.equal(C.recordAddress(1, 7), C.CHOC.BASE + (7 * 4 + 1) * C.CHOC.RECORD);
 }
 // The mode (byte 0): the records are played only in Advanced Custom (3). A controller left in Program Change is switched
