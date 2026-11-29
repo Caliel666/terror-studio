@@ -1,6 +1,6 @@
 // "Send a diagnostic": what the website and the pedal can tell about a problem, shown to the player first and sent
 // only when they choose Send, to the Terror Studio community server (community/worker.js), which answers with a code
-// (R-XXXXXX) to pass on in the group. Nothing personal goes: the site and browser, the pedal's firmware, status,
+// (R-XXXXXX) to pass on in the group. No personal data beyond the browser version goes: the site and browser, the pedal's firmware, status,
 // chain and the last MIDI messages it received (7E 22: what a controller on its USB HOST port really sends), the
 // controller's setup, the looper's mode and the errors this page met.
 import { serverUrl } from './community.js?v=1.10.0';
@@ -116,12 +116,16 @@ export function openDiagnostic(hooks, toast) {
   }
   const q = r => dlg.querySelector(`[data-role="${r}"]`);
   let report = null;
+  // One read at a time: pedal.ask matches replies by their first two bytes, so two reads at once could swap 7E 22 replies.
   const read = async () => {
-    q('state').textContent = 'Reading the pedal…'; q('send').disabled = true;
-    report = await collect(hooks, q('note').value);
-    q('text').textContent = JSON.stringify(report, null, 2);
-    q('state').textContent = report.pedal.connected === false ? 'No pedal connected: only the website part goes.' : `${report.pedal.midi?.entries?.length || 0} MIDI messages from the pedal.`;
-    q('send').disabled = false;
+    if (q('read').disabled) return;
+    q('state').textContent = 'Reading the pedal…'; q('send').disabled = true; q('read').disabled = true;
+    try {
+      report = await collect(hooks, q('note').value);
+      q('text').textContent = JSON.stringify(report, null, 2);
+      q('state').textContent = report.pedal.connected === false ? 'No pedal connected: only the website part goes.' : `${report.pedal.midi?.entries?.length || 0} MIDI messages from the pedal.`;
+      q('send').disabled = false;
+    } finally { q('read').disabled = false; }
   };
   q('read').onclick = read;
   q('note').oninput = () => { if (report) { report.note = q('note').value.slice(0, 2000); q('text').textContent = JSON.stringify(report, null, 2); } };
