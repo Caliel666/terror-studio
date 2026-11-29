@@ -65,7 +65,14 @@
  * No work/memory-state change; target linker still enforces both RAM limits. */
 #if defined(FROST_LARGE_CODE) && defined(FROST_CONTROL_SCHEDULER) && defined(__arm__) && defined(GP5_FIRMWARE)
 #define FROST_RECALL_COMMIT_RAM __attribute__((section(".data.frost_ctl"),noinline))
+/* Terror dual AMP: GP5_LARGE has no room for the pair, so the validation runs
+ * from dsp-data flash again (frost_chain_request_preset, quick_preset_prepare).
+ * Measured on the pedal: late blocks on preset changes. */
+#if defined(FROST_OVERLAYS)
+#define FROST_RECALL_VALIDATE_RAM __attribute__((section(".frost_xcode"),noinline))
+#else
 #define FROST_RECALL_VALIDATE_RAM __attribute__((section(".lcode"),noinline))
+#endif
 #else
 #define FROST_RECALL_COMMIT_RAM
 #define FROST_RECALL_VALIDATE_RAM

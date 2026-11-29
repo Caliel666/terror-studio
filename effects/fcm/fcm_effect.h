@@ -8,7 +8,8 @@
  * (post-model EQ, 0 = neutral; existing parameter indices are preserved).
  * Models: files in the controller's flash (docs/Build%20Firmware.md). The controller
  * sends the record of the selected MODEL to the DSP (FROST_FCM_COMMAND,
- * firmware/protocol/fcm_wire.h); the DSP holds one received record. A MODEL
+ * firmware/protocol/fcm_wire.h); the DSP holds two received records (Terror:
+ * one per AMP block of a dual AMP pair). A MODEL
  * without a received record plays the built-in default model (MIT-licensed
  * NAM Core example, converted). State lives in one modulation-class workspace
  * (line storage): the per-slot state only holds the workspace pointer. */
@@ -18,10 +19,12 @@
 #include "../common/block.h"
 #define FROST_FCM_NAME 16u
 typedef struct { char name[FROST_FCM_NAME]; FcmiModel model; uint32_t crc32; } FrostFcmRecord; /* crc32 over name+model */
-/* The one record received from the controller. Written only by the command
- * handler (main loop, outside audio); read by the AMP block at (re)load. */
+/* The records received from the controller. Written only by the command
+ * handler (main loop, outside audio); read by the AMP block at (re)load.
+ * frost_fcm_rx is record 0 and its epoch counts the changes of both records;
+ * frost_fcm_rx_b (Terror) is record 1, its epoch unused. */
 typedef struct { uint32_t state,index,crc,next,epoch; FrostFcmRecord rec; } FrostFcmRx;
-extern FrostFcmRx frost_fcm_rx;
+extern FrostFcmRx frost_fcm_rx,frost_fcm_rx_b;
 typedef struct { FrostModulation *ring; } FrostFcm;
 /* p: parameters at the END of the block. p_start (0 = none): parameters at its
  * start; GAIN, LEVEL and tone gains then ramp linearly across the block (knob moves stay
@@ -34,6 +37,6 @@ void frost_fcm_block(void *state,const float *x,float *y,unsigned n,const float 
 extern FrostFcmBlockFn frost_fcm_block_kernel;
 /* effects/fcm/fcm_transfer.c (not overlay code). */
 uint32_t frost_fcm_crc32(const void *data,unsigned bytes);
-void frost_fcm_rx_init(void);
+void frost_fcm_rx_init(void);   /* empties both records (keeps the epoch) */
 void frost_fcm_command(const uint8_t *request,unsigned bytes,uint8_t *reply);
 #endif

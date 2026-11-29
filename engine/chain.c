@@ -97,6 +97,7 @@ FROST_COLD void frost_side_route(const FrostChain *s,const FrostAmpStage *amp)
         }
     }
     frost_side_slot=slot;frost_side_route_ok=ok;
+    frost_pair_plan(s,amp);   /* Terror dual AMP: a pair overrides the PING rule */
 }
 FROST_CTL_RAM unsigned frost_chain_transition(const FrostChain *s){return s->transition;}
 FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,const unsigned *order,unsigned pre_count)
@@ -213,7 +214,9 @@ FROST_CTL_RAM int frost_chain_set(FrostChain *s,unsigned slot,unsigned parameter
     p=&d->parameters[parameter];
     if(value<p->minimum || value>p->maximum)return 0;
     if((p->flags&FROST_PARAM_STEPPED) && value!=(float)(int)value)return 0;
-    s->slots[slot].target[parameter]=value;return 1;
+    s->slots[slot].target[parameter]=value;
+    if(parameter==FROST_PAIR_PARAM && s->slots[slot].type==FROST_FCM)frost_side_route(s,0);   /* Terror dual AMP */
+    return 1;
 }
 FROST_CTL_RAM int frost_chain_enable(FrostChain *s,unsigned slot,unsigned enabled)
 {
@@ -418,6 +421,65 @@ FROST_XCODE FROST_NOINLINE static int frost_chain_silent_block(FrostChain *s,flo
     }
     return 1;
 }
+/* ---- Terror dual AMP (engine/stereo.h) ----
+ * Kept small: GP5_LARGE had about 70 bytes free. The planning and the pair run
+ * from LARGE RAM (every block); the input copy lives on the stack and the first
+ * AMP's output in the block's side buffer (frost_side), so no buffer is added.
+ * Zeroed at start-up = no pair. */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+#define FROST_PAIR_LARGE __attribute__((section(".large")))
+#else
+#define FROST_PAIR_LARGE
+#endif
+FROST_PAIR_LARGE unsigned frost_side_pair,frost_pair_at,frost_pair_end;
+/* Called by frost_side_route (route configured or committed, preset recall)
+ * and by a STEREO edit, after the PING rule: find the pair and decide whether
+ * what follows it keeps the stereo. Cold, flash: it never runs per block. With
+ * no amp stage the pre/post boundary means nothing, so a pair may span it. */
+FROST_COLD void frost_pair_plan(const FrostChain *s,const FrostAmpStage *amp)
+{
+    unsigned p,prev=FROST_SLOTS,a=0,b=FROST_SLOTS,ok=1u;
+    for(p=0;p<FROST_SLOTS;++p){
+        const FrostInstance *x=&s->slots[s->order[p]];
+        if(x->type==FROST_EMPTY)continue;
+        if(b>=FROST_SLOTS){
+            unsigned t=prev<FROST_SLOTS?s->slots[s->order[prev]].type:FROST_EMPTY;   /* the block before */
+            if(frost_type_is_pair_amp(t) && (x->type==FROST_FCM?x->target[FROST_PAIR_PARAM]>=0.5f:frost_type_is_head(x->type) && frost_type_is_head(t)) &&
+               ((prev<s->pre_count)==(p<s->pre_count) || !(amp && amp->sample))){a=prev;b=p;}
+        }else{
+            unsigned c=frost_type_category(x->type);
+            if(c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION)ok=0u;
+        }
+        prev=p;
+    }
+    if(b>=FROST_SLOTS){frost_side_pair=0;frost_pair_at=0;return;}
+    if(b<s->pre_count && amp && amp->sample)ok=0u;
+    frost_side_pair=1u;frost_side_slot=FROST_SLOTS;frost_side_route_ok=ok;frost_pair_at=a+1u;frost_pair_end=b;
+}
+/* Both AMPs from the same input; a switched-off one hands its side to the
+ * other (wa, wb: their on/off wet, ramping linearly over the block):
+ *   L = A + (1-wa)(B - in),  R = B + (1-wb)(A - in)
+ * where A and B are the blocks' outputs (their own dry/wet mix included). */
+FROST_AUDIO_RAM static int frost_pair_run(FrostChain *s,float *x,unsigned count,unsigned a,unsigned b)
+{
+    FrostInstance *A=&s->slots[s->order[a]],*B=&s->slots[s->order[b]];
+    float in[FROST_SIDE_BLOCK],*av=frost_side,wa=A->wet,wb=B->wet,da,db;unsigned n;uint32_t begin,end;
+    if(count>FROST_SIDE_BLOCK)return 0;
+    for(n=0;n<count;++n)in[n]=x[n];
+    begin=FROST_PROFILE_CLOCK();   /* one meter entry: the second AMP's slot carries both */
+    if(frost_instance_process(A,x,count)!=count)return 0;
+    for(n=0;n<count;++n){av[n]=x[n];x[n]=in[n];}
+    if(frost_instance_process(B,x,count)!=count)return 0;
+    end=FROST_PROFILE_CLOCK();FROST_PROFILE_SLOT(s->order[b],B->type,begin,end);
+    da=(A->wet-wa)/(float)count;db=(B->wet-wb)/(float)count;
+    for(n=0;n<count;++n){
+        float u=av[n],v=x[n],l,r;wa+=da;wb+=db;
+        l=u+(1.0f-wa)*(v-in[n]);r=v+(1.0f-wb)*(u-in[n]);
+        x[n]=0.5f*(l+r);av[n]=0.5f*(l-r);
+    }
+    if(frost_stereo_output && frost_side_route_ok){frost_side_pos=count;frost_side_used=1u;}
+    return 1;
+}
 FROST_HOT FROST_CORE FROST_AUDIO_RAM int frost_chain_process_guarded(FrostChain *s,const float *input,float *output,unsigned count,const FrostAmpStage *amp)
 {
     unsigned i,n,result,fading;uint32_t begin,end;
@@ -443,8 +505,16 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM int frost_chain_process_guarded(FrostChain 
     FROST_PROFILE_BLOCK(0);
     s->started=1;
     if(output!=input)for(n=0;n<count;++n)output[n]=input[n];
-    for(i=0;i<s->pre_count;++i){
-        float w0=s->slots[s->order[i]].wet;
+    /* Terror: one loop over all slots (was a pre and a post loop around the amp
+     * stage, the same body twice); the amp stage still runs at the boundary. */
+    for(i=0;i<FROST_SLOTS;++i){
+        float w0;
+        if(i==s->pre_count && !frost_chain_amp_block(amp,output,count))return frost_chain_guarded_fault(s,output,count,amp);
+        if(i+1u==frost_pair_at){   /* Terror dual AMP: the pair runs both its blocks */
+            if(!frost_pair_run(s,output,count,i,frost_pair_end))return frost_chain_guarded_fault(s,output,count,amp);
+            i=frost_pair_end;continue;
+        }
+        w0=s->slots[s->order[i]].wet;
         begin=FROST_PROFILE_CLOCK();
         result=frost_instance_process(&s->slots[s->order[i]],output,count);
         end=FROST_PROFILE_CLOCK();FROST_PROFILE_SLOT(s->order[i],s->slots[s->order[i]].type,begin,end);
@@ -452,16 +522,7 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM int frost_chain_process_guarded(FrostChain 
         if(frost_side_used && s->order[i]==frost_side_slot && (w0!=1.0f || s->slots[s->order[i]].wet!=1.0f))
             frost_side_follow(&s->slots[s->order[i]],w0,count);
     }
-    if(!frost_chain_amp_block(amp,output,count))return frost_chain_guarded_fault(s,output,count,amp);
-    for(i=s->pre_count;i<FROST_SLOTS;++i){
-        float w0=s->slots[s->order[i]].wet;
-        begin=FROST_PROFILE_CLOCK();
-        result=frost_instance_process(&s->slots[s->order[i]],output,count);
-        end=FROST_PROFILE_CLOCK();FROST_PROFILE_SLOT(s->order[i],s->slots[s->order[i]].type,begin,end);
-        if(result!=count)return frost_chain_guarded_fault(s,output,count,amp);
-        if(frost_side_used && s->order[i]==frost_side_slot && (w0!=1.0f || s->slots[s->order[i]].wet!=1.0f))
-            frost_side_follow(&s->slots[s->order[i]],w0,count);
-    }
+    if(s->pre_count>=FROST_SLOTS && !frost_chain_amp_block(amp,output,count))return frost_chain_guarded_fault(s,output,count,amp);
     if(fading)frost_chain_fade_block(s,output,count,amp);
     return 1;
 }

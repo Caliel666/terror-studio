@@ -24,7 +24,12 @@
  * the next words in order. COMMIT(index,crc): all words in, CRC/structure
  * valid -> held = this record, epoch+1. CLEAR: drop the held record (epoch+1).
  * Repeating the last op is harmless (WRITE of an already received offset is
- * acknowledged, COMMIT of the held record is APPLIED). */
+ * acknowledged, COMMIT of the held record is APPLIED).
+ *
+ * Terror: the DSP holds FROST_FCM_RECORDS records, one per AMP block of a
+ * dual AMP pair (engine/stereo.h). Bits 8..15 of op select the record
+ * (FROST_FCM_OP); 0 is the original one, so a request without them behaves
+ * exactly as before. The reply describes the addressed record. */
 #define FROST_FCM_COMMAND 0x7f48u
 #define FROST_FCM_VERSION 1u
 #define FROST_FCM_REQUEST_BYTES 32u
@@ -35,6 +40,8 @@
 #define FROST_FCM_RECORD_NAME 16u
 #define FROST_FCM_MODELS 64u
 #define FROST_FCM_FIRM 0x4d434646u            /* "FFCM" little endian */
+#define FROST_FCM_RECORDS 2u
+#define FROST_FCM_OP(op,record) ((uint32_t)(op)|((uint32_t)(record)<<8))
 enum { FROST_FCM_STATUS, FROST_FCM_BEGIN, FROST_FCM_WRITE, FROST_FCM_COMMIT, FROST_FCM_CLEAR };
 enum { FROST_FCM_RX_EMPTY, FROST_FCM_RX_RECEIVING, FROST_FCM_RX_HELD };
 #endif
