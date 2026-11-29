@@ -27,12 +27,23 @@ const tolex = id => `<pattern id="tx${id}" width="3" height="3" patternUnits="us
 const grille = (id, w) => `<pattern id="gr${id}" width="${w}" height="${w}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${w}" height="${w}" style="fill:var(--gear-grille)"/><line x1="0" y1="0" x2="0" y2="${w}" style="stroke:var(--gear-grille-line)" stroke-width="${w * 0.46}"/></pattern>`;
 const corners = pts => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" style="fill:var(--gear-corner)" stroke="#0007" stroke-width=".6"/>`).join('');
 
+/** The ink for text printed on paint of this colour: whichever of near-black and white contrasts more with it
+ * (WCAG relative luminance). The category colours are all light, so their pedals get dark lettering. */
+export function inkOn(color) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
+  if (!m) return '#fff';
+  const lin = v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [0, 2, 4].map(i => lin(parseInt(m[1].slice(i, i + 2), 16) / 255));
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b, dark = 0.0081;   // #10161d
+  return (L + 0.05) / (dark + 0.05) >= 1.05 / (L + 0.05) ? '#10161d' : '#fff';
+}
 /** A stompbox in its category colour: knob panel, LED, name and a metal footswitch. */
 export function pedalSvg(eff, color, on) {
   const id = ++uid;
   const knobs = (eff.params || []).filter(p => !p.labels && !['TAIL', 'HOLD', 'FOOT'].includes(p.name)).slice(0, 4);
   const n = Math.max(1, knobs.length), xs = n === 1 ? [50] : n === 2 ? [32, 68] : n === 3 ? [24, 50, 76] : [20, 40, 60, 80];
   const words = eff.name.split(' '), cut = Math.ceil(words.length / 2), l1 = words.slice(0, cut).join(' '), l2 = words.slice(cut).join(' ');
+  const ink = inkOn(color), halo = ink === '#fff' ? '#0006' : '#fff5';   // the name, legible on any body colour
   return `<svg viewBox="0 0 100 158" aria-hidden="true" focusable="false"><defs>${miniDefs(id)}
     <linearGradient id="bd${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb, ${color} 82%, #fff)"/><stop offset=".55" stop-color="${color}"/><stop offset="1" stop-color="color-mix(in srgb, ${color} 50%, #000)"/></linearGradient>
     <radialGradient id="fs${id}" cx="40%" cy="35%"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#a9b2bb"/><stop offset="1" stop-color="#3e444b"/></radialGradient></defs>
@@ -44,8 +55,8 @@ export function pedalSvg(eff, color, on) {
     ${knobs.map((p, i) => miniKnob(xs[i], 23, n > 3 ? 6.5 : 8, angle(p), id)).join('')}
     ${knobs.map((p, i) => `<text x="${xs[i]}" y="${n > 3 ? 40 : 42}" text-anchor="middle" class="gear-font" font-size="4.6" fill="#cfd5db">${esc(p.name.slice(0, 7))}</text>`).join('')}
     <circle cx="50" cy="56" r="2.6" fill="${on ? '#ff3b30' : '#3b1210'}"${on ? ' style="filter:drop-shadow(0 0 3px #ff3b30)"' : ''}/>
-    <text x="50" y="${l2 ? 77 : 84}" text-anchor="middle" class="gear-font" font-weight="700" font-size="${l1.length > 9 ? 9 : 11}" fill="#fff" stroke="#0005" stroke-width="1.2" style="paint-order:stroke">${esc(l1)}</text>
-    ${l2 ? `<text x="50" y="89" text-anchor="middle" class="gear-font" font-weight="600" font-size="${l2.length > 10 ? 7 : 8.5}" fill="#ffffffd9">${esc(l2)}</text>` : ''}
+    <text x="50" y="${l2 ? 77 : 84}" text-anchor="middle" class="gear-font" font-weight="700" font-size="${l1.length > 9 ? 9 : 11}" fill="${ink}" stroke="${halo}" stroke-width="1.2" style="paint-order:stroke">${esc(l1)}</text>
+    ${l2 ? `<text x="50" y="89" text-anchor="middle" class="gear-font" font-weight="600" font-size="${l2.length > 10 ? 7 : 8.5}" fill="${ink}" fill-opacity=".85" stroke="${halo}" stroke-width=".9" style="paint-order:stroke">${esc(l2)}</text>` : ''}
     <polygon points="50,110 63,117.5 63,132.5 50,140 37,132.5 37,117.5" fill="#6d757e" stroke="#2a2e33" stroke-width="1"/>
     <circle cx="50" cy="125" r="10" style="fill:url(#fs${id})" stroke="#2a2e33" stroke-width="1"/>
     <circle cx="50" cy="125" r="5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>

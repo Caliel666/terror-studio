@@ -3,5 +3,6 @@
 // loaded only when someone chooses it. To add one, see README.md in this folder.
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
-  { code: 'pt-BR', name: 'Português (Brasil)', load: () => import('./pt-BR.js?v=1.9.1') },
+  // The name is short on purpose: 'Português (Brasil)' made the top bar wrap on 1024px screens.
+  { code: 'pt-BR', name: 'Português', load: () => import('./pt-BR.js?v=1.9.1') },
 ];
