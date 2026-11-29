@@ -14,6 +14,7 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Other groups of the controller are set up differently. A+B and C+D change its group, and there every footswitch sends something else (on a new Chocolate, PC 0: preset 01 at every press). Choose Write to put this setup in all 8 groups.": "Outros grupos do controlador estão configurados diferente. A+B e C+D trocam o grupo dele, e lá cada botão manda outra coisa (num Chocolate novo, PC 0: o preset 01 a cada pisada). Clique em Gravar para pôr esta configuração nos 8 grupos.",
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
     'Skip to content': 'Pular para o conteúdo',

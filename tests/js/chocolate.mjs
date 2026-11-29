@@ -146,6 +146,20 @@ all = await link.readSwitches();
 assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(rec(2)))), { ...D, id: 'preset', preset: 7 });
 const changed = [...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []);
 assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)), 'a write touches only its own footswitch');
+// All 8 groups (A+B and C+D on the controller change the group). A new Chocolate Plus, read with CubeSuite, has PC 0
+// on every footswitch of groups 2 to 8: a press there loads preset 01 whatever group 1 says. The demo is the same.
+{
+  const groups = await link.readGroups();
+  assert.equal(groups.length, 8); assert.ok(groups.every(g => g.length === 4 && g.every(r => r.length === C.CHOC.RECORD)));
+  assert.deepEqual(C.parseRecord(groups[0][2]), C.parseRecord(rec(2)), 'group 1 is what readSwitches reads');
+  for (const g of groups.slice(1)) for (const r of g) assert.deepEqual(C.parseRecord(r), { mode: C.SINGLE, a: [{ channel: 1, type: 0, d1: 0, d2: 0 }], b: [] });
+  // Writing a setup to footswitch B of every group: each group then plays it.
+  const want = C.recordOfSetup(C.quickSetup({ ...D, id: 'next' }));
+  for (let g = 0; g < 8; g++) await link.write(C.recordAddress(1, g), C.buildRecord(groups[g][1], want));
+  const again = await link.readGroups();
+  assert.ok(again.every(g => C.recognize(C.setupOfRecord(C.parseRecord(g[1]))).id === 'next'), 'every group plays B as "next preset"');
+  assert.equal(C.recordAddress(1, 7), C.CHOC.BASE + (7 * 4 + 1) * C.CHOC.RECORD);
+}
 // A long read is asked in pieces no bigger than the editor's own (1009 bytes).
 assert.equal((await link.read(0, 3000)).length, 3000);
 // Nothing answers: a clear error, not a hang.

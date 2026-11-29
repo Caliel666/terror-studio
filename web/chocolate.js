@@ -332,6 +332,11 @@ export class ChocolateLink {
   }
   /** The four footswitch records of group 1, as bytes. */
   async readSwitches() { return this.read(CHOC.BASE, CHOC.SWITCHES * CHOC.RECORD); }
+  /** All 8 groups (A+B and C+D on the controller change the group): groups[g][sw], each a 417-byte record. */
+  async readGroups() {
+    const all = await this.read(CHOC.BASE, CHOC.GROUPS * CHOC.SWITCHES * CHOC.RECORD), R = CHOC.RECORD;
+    return Array.from({ length: CHOC.GROUPS }, (_, g) => Array.from({ length: CHOC.SWITCHES }, (_, i) => all.slice((g * CHOC.SWITCHES + i) * R, (g * CHOC.SWITCHES + i + 1) * R)));
+  }
 }
 
 // ---- a simulated controller (demo and tests): answers the same packets from a memory image ----
@@ -339,6 +344,9 @@ export function defaultMemory() {
   const m = new Uint8Array(CHOC.SIZE);
   m.set([3, 1, 0, 0, 0x20, 0, 0x21, 0, 0x22, 0, 0x23, 0, 7, 1]);
   ['prev', 'next', 'tap', 'tuner'].forEach((id, i) => m.set(buildRecord(new Uint8Array(CHOC.RECORD), recordOfSetup(quickSetup({ ...QUICK_DEFAULTS, id }))), recordAddress(i)));
+  // Groups 2 to 8 as on a new Chocolate Plus (read from a real one): PC 0 on every footswitch.
+  const pc0 = buildRecord(new Uint8Array(CHOC.RECORD), { mode: SINGLE, a: [{ type: 0, channel: 1, d1: 0, d2: 0 }], b: [] });
+  for (let g = 1; g < CHOC.GROUPS; g++) for (let i = 0; i < CHOC.SWITCHES; i++) m.set(pc0, recordAddress(i, g));
   return m;
 }
 export class SimulatedChocolate {
