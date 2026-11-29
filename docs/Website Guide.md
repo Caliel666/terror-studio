@@ -384,9 +384,28 @@ play the looper; loops keep running in Effects mode). Give B+C an action on the
 Controller page first: that makes B and C report themselves as a pair. While the
 looper's audio is on, B+C only switch the mode and the GP-5 does not run that
 action; a B or C press on its own reaches the GP-5 0.1 s later than usual. With
-the audio off, B+C run their action on the GP-5. The mode button at the top of the
-Looper page switches too. Hold **D** in Loop mode for drum mode. The GP-5 shows the looper on its footswitch light and screen
-(CC 42 to 44 on channel 16, see [MIDI commands](Midi%20Command.md)).
+the audio off, B+C run their action on the GP-5. The GP-5 shows the looper on its
+footswitch light and screen (CC 42 to 44 on channel 16, see
+[MIDI commands](Midi%20Command.md)).
+
+The three buttons at the top of the Looper page choose the mode too:
+
+- **Effects**: the footswitches do what the Controller page set; loops keep
+  playing.
+- **Loop**: the footswitches play the looper.
+- **Drums**: A, B and C play the drums of the set shown, D changes the set and
+  holding D goes back to Loop mode. Holding **D** in Loop mode enters it too.
+
+Below them the page draws the controller, with what a press, a double press and
+a 2-second hold of each footswitch do in the mode shown, as the looper stands
+now: A says Record, Overdub or Play for the selected track, and D taps the tempo
+until there is a loop. In Loop and Drums mode, clicking a footswitch there plays
+it like the real one (hold the mouse button 2 seconds for a hold).
+
+**Tuner** shows the note of the guitar that comes in from the GP-5 over USB,
+with how many cents it is off, so you can tune while looping without looking
+down at the pedal. It starts the audio if it is off and reads notes down to
+about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
 ## Firmware
 

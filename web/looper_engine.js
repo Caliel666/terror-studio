@@ -487,6 +487,20 @@ export const FOOT_MAP = [
   ['Next track', 'Reverse the track', 'Clear the track'],
   ['Tap tempo (before the first loop), then mute the track', 'Next section (at the end of the loop)', 'Drum mode'],
 ];
+/** FOOT_MAP as the looper stands now (s: the worklet's state), for the controller drawn on the Looper page. The gestures
+ * whose action depends on the moment (A's press and hold, B's double press, D before and after the first loop) say what
+ * a press does now; the others keep FOOT_MAP's words. Kept here so a gesture change edits one file. */
+export function footMapNow(s) {
+  const k = s?.tracks?.[s.sel ?? 0], st = k?.state || 'empty', loopYet = !!s?.len;
+  const playing = !!s?.tracks?.some(t => t.state === 'play' || t.state === 'dub');
+  const m = FOOT_MAP.map(row => row.slice());
+  m[0][0] = { empty: 'Record', count: 'Cancel the count-in', arm: 'Cancel', rec: 'Close the loop and overdub', dub: 'Stop overdubbing', play: 'Overdub', stop: 'Play' }[st] || 'Record';
+  m[0][2] = st === 'stop' || st === 'empty' ? 'Clear the track' : 'Undo';
+  m[1][1] = playing ? 'Stop all' : 'Play all';
+  m[3][0] = loopYet ? (k?.muted ? 'Unmute the track' : 'Mute the track') : 'Tap tempo';
+  m[3][1] = loopYet ? 'Next section' : 'Tap tempo';
+  return m;
+}
 export const DRUM_MAP = [
   ['First drum of the set', '', ''],
   ['Second drum of the set', '', ''],
