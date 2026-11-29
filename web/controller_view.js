@@ -3,7 +3,7 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction } from './chocolate.js?v=1.9.1';
+import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.9.1';
 import { loadCatalog, formatValue } from './live.js?v=1.9.1';
 import { Tour } from './tour.js?v=1.9.1';
 import { keepName } from './i18n.js?v=1.9.1';
@@ -51,7 +51,9 @@ export class ControllerView {
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
     this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
-    this.picks = 0; this.writes = 0;                              // footswitches chosen and setups written: the tutorial watches them
+    // Effects mode: the footswitches go on to the GP-5, except B+C while the looper runs (they switch it to Loop mode).
+    this.gate = new PairGate({ send: m => this.bridgeOut()?.send(m), toggle: () => this.hooks.loop?.toggle() });
+    this.picks = 0; this.writes = 0;                             // footswitches chosen and setups written: the tutorial watches them
     this.led = null; this.ledReading = false; this.glowNote = '';   // the GP-5 footswitch light, as read from the pedal
     this.build(); this.render(); this.glowStatus();
     loadCatalog().then(c => { this.catalog = c; this.render(); }).catch(() => {});
@@ -199,13 +201,13 @@ export class ControllerView {
     if (d[0] === 0xbf) {                                          // channel 16: a footswitch with Frost gestures
       const cc = d[1], n = d[2], loop = this.hooks.loop, inLoop = loop?.mode() === 'loop';
       const press = cc === 28 || cc === 38, foot = (press || cc === 29) && n < 4;
-      const out = !inLoop && this.q('bridge').checked && !this.demo ? this.gp5() : null;   // Loop mode: the looper has them
-      if (out) { try { out.send(d); } catch { /* the pedal went away */ } }
+      const out = inLoop ? null : this.bridgeOut();                // Loop mode: the looper has them
+      this.gate.feed([...d], { forward: !inLoop, pairs: !!loop?.running?.() });
       if (foot) {
         this.lit[n] = press;
         const who = `Footswitch ${SWITCH_NAMES[n]} ${press ? 'pressed' : 'released'}`;
         this.q('last').textContent = inLoop ? `${who}, played on the looper` : out ? `${who}, passed to the GP-5` : who;
-        if (loop) this.loopFoot(cc, n, inLoop);
+        if (loop && inLoop) this.loopFoot(cc, n);
         this.render();
       }
       return;
@@ -225,20 +227,21 @@ export class ControllerView {
     this.q('last').textContent = out ? `${who}, passed to the GP-5` : who;
     this.render();
   }
-  /** B+C pressed together (both presses within 0.1 s) switch between Effects and Loop mode. In Loop mode every press goes
-   * to the looper instead of the GP-5; B and C first wait those 0.1 s for each other. */
-  loopFoot(cc, n, inLoop) {
+  /** Loop mode: every press goes to the looper instead of the GP-5, and B+C pressed together (both presses within 0.1 s)
+   * go back to Effects mode, so B and C first wait those 0.1 s for each other. (In Effects mode the gate above switches
+   * to Loop mode.) */
+  loopFoot(cc, n) {
     const loop = this.hooks.loop, now = performance.now(), w = this.pairWait;
     if (cc === 38 && (n === 1 || n === 2)) {
       if (w && w.n === 3 - n && now - w.t <= 100) { clearTimeout(w.timer); this.pairWait = null; loop.toggle(); return; }
-      if (w?.timer) { clearTimeout(w.timer); loop.press(w.n); }
-      this.pairWait = { n, t: now, timer: inLoop ? setTimeout(() => { this.pairWait = null; loop.press(n); }, 100) : null };
+      if (w) { clearTimeout(w.timer); loop.press(w.n); }
+      this.pairWait = { n, t: now, timer: setTimeout(() => { this.pairWait = null; loop.press(n); }, 100) };
       return;
     }
-    if (!inLoop) return;
-    if (cc === 29 && w?.n === n && w.timer) { clearTimeout(w.timer); this.pairWait = null; loop.press(n); }
+    if (cc === 29 && w?.n === n) { clearTimeout(w.timer); this.pairWait = null; loop.press(n); }
     if (cc === 28 || cc === 38) loop.press(n); else if (cc === 29) loop.release(n);
   }
+  bridgeOut() { return this.q('bridge').checked && !this.demo ? this.gp5() : null; }
   gp5() { return this.hooks.gp5Out?.() || (this.access ? [...this.access.outputs.values()].find(p => GP5.test(p.name)) : null); }
   /** What pressing the selected footswitch would send (as the setup on this page stands), also to the GP-5.
    * long: on a short/long footswitch, the long press. */

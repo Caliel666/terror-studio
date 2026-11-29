@@ -151,4 +151,37 @@ assert.equal((await link.read(0, 3000)).length, 3000);
 // Nothing answers: a clear error, not a hang.
 const mute = new C.ChocolateLink({ send() {} });
 await assert.rejects(mute.read(0, 10), /did not answer/);
+
+// B+C while the looper runs (PairGate): the looper switches to Loop mode and the GP-5 gets neither press, nor their
+// definitions, nor their releases. A press on its own still reaches the GP-5 unchanged, 0.1 s later.
+{
+  let t = 0, timers = [], sent = [], toggles = 0;
+  const gate = new C.PairGate({ send: m => sent.push(m), toggle: () => toggles++, now: () => t,
+    later: (f, ms) => { const x = { at: t + ms, f }; timers.push(x); return x; }, cancel: x => { timers = timers.filter(y => y !== x); } });
+  const run = ms => { t += ms; for (const x of timers.filter(y => y.at <= t)) { timers = timers.filter(y => y !== x); x.f(); } };
+  const cc = (n, v) => [0xbf, n, v];
+  const press = (n, join = true) => [...Array.from({ length: 12 }, (_, i) => cc(16 + i, i)), cc(33, 86), cc(join ? 38 : 28, n)];
+  const feed = (list, o) => list.forEach(m => gate.feed(m, o));
+  // Together, within 0.1 s: toggled once, nothing to the GP-5, releases swallowed.
+  feed(press(1)); run(40); feed(press(2)); feed([cc(29, 1), cc(29, 2)]); run(500);
+  assert.equal(toggles, 1); assert.deepEqual(sent, [], 'B+C reach only the looper');
+  // B alone: held back for the pair window, then passed on unchanged with its definition and release.
+  feed(press(1)); assert.deepEqual(sent, [], 'held while C may still join'); run(100);
+  assert.deepEqual(sent, press(1), 'B alone goes to the GP-5 as it was sent');
+  feed([cc(29, 1)]); assert.deepEqual(sent.at(-1), cc(29, 1)); assert.equal(toggles, 1);
+  // Released before the window ends: the press goes first, then its release.
+  sent = []; feed(press(2)); run(30); feed([cc(29, 2)]);
+  assert.deepEqual(sent, [...press(2), cc(29, 2)]); run(200); assert.equal(sent.length, 15);
+  // Too far apart (over 0.1 s): two separate presses, no toggle.
+  sent = []; feed(press(1)); run(150); feed(press(2)); run(150);
+  assert.equal(toggles, 1); assert.deepEqual(sent, [...press(1), ...press(2)]);
+  // A and D are never held.
+  sent = []; feed(press(0, false)); assert.deepEqual(sent, press(0, false)); sent = []; feed(press(3, false)); assert.deepEqual(sent, press(3, false));
+  // Looper not running: B+C go to the GP-5 as they came (its own pair action runs there).
+  sent = []; feed([...press(1), ...press(2)], { pairs: false }); assert.equal(toggles, 1); assert.deepEqual(sent, [...press(1), ...press(2)]);
+  // Loop mode: nothing reaches the GP-5, and a swallowed release is forgotten there too.
+  sent = []; feed(press(1)); run(20); feed(press(2)); assert.equal(toggles, 2);
+  feed([cc(29, 1), cc(29, 2), ...press(0, false)], { forward: false }); assert.deepEqual(sent, []);
+  feed([cc(29, 1)], { pairs: false }); assert.deepEqual(sent, [cc(29, 1)], 'a later release of B is not swallowed');
+}
 console.log('Chocolate Plus protocol, records and round trip checks passed');

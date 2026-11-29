@@ -108,6 +108,7 @@ static void ctl_sync(void)
 static unsigned editor_transport_status;
 static unsigned midi_volume=127;
 static void midi_init(void);
+static void midi_boot(void);
 static unsigned home_view(void){return globals.home==HOME_SETLIST?SETLIST_HOME:globals.home==HOME_PRESET?PRESET_HOME:globals.home==HOME_STOMP?STOMP:CHAIN;}
 static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
 static unsigned preset_choice,preset_action;
@@ -609,7 +610,7 @@ static void render(void)
 }
 void fw_init(void)
 {
-    midi_init();
+    midi_boot();
 #ifdef FROST_FACTORY_PRESETS
     factory_error=factory_checked=0;
 #endif

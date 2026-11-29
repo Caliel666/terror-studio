@@ -7,6 +7,9 @@ static unsigned midi_expression_slot,midi_expression_param;
 static unsigned midi_preset=255,midi_clock_enabled,midi_clock_ticks,midi_clock_running,midi_tempo_pending;
 static uint32_t midi_tap_mark,midi_clock_mark,midi_clock_last,midi_tempo;
 static void fsw_reset(void);
+static unsigned led_dirty;static uint32_t led_changed_ms;   /* LED colours from the website, not saved yet */
+/* At boot only: a DSP reconnect (fw_dsp_ready -> midi_init) keeps a colour that is still waiting to be saved. */
+static void midi_boot(void){led_dirty=0;led_changed_ms=0;midi_init();}
 static void midi_init(void)
 {
     midi_volume=127;midi_expression_slot=midi_expression_param=midi_bypass=0;
@@ -88,10 +91,9 @@ typedef struct { uint8_t def[16],have,down,done,tapped,pending,alt,later,joins,w
 static FrostFsw fsw[FROST_FSW];
 static uint8_t fsw_def[16];
 static unsigned fsw_got;                           /* bit i: definition byte i received since the last press (bit 12: the pair) */
-static unsigned led_dirty;static uint32_t led_changed_ms;   /* LED colours from the website, not saved yet */
 void fw_midi_event(const uint8_t *packet);
 static void fsw_reset(void)
-{unsigned n,i;for(n=0;n<FROST_FSW;++n){for(i=0;i<16u;++i)fsw[n].def[i]=0;fsw[n].have=fsw[n].down=fsw[n].done=fsw[n].tapped=fsw[n].pending=fsw[n].alt=fsw[n].later=fsw[n].joins=fsw[n].wait=0;fsw[n].down_ms=fsw[n].up_ms=0;}for(i=0;i<16u;++i)fsw_def[i]=0;fsw_got=0;led_dirty=0;}
+{unsigned n,i;for(n=0;n<FROST_FSW;++n){for(i=0;i<16u;++i)fsw[n].def[i]=0;fsw[n].have=fsw[n].down=fsw[n].done=fsw[n].tapped=fsw[n].pending=fsw[n].alt=fsw[n].later=fsw[n].joins=fsw[n].wait=0;fsw[n].down_ms=fsw[n].up_ms=0;}for(i=0;i<16u;++i)fsw_def[i]=0;fsw_got=0;}
 static unsigned fsw_has(const FrostFsw *s,unsigned g){return s->def[4u*g]!=0u && s->def[4u*g]<=5u;}
 static unsigned fsw_tap_tempo(const FrostFsw *s){return s->def[0]==1u && s->def[1]==85u;}
 /* CCs that edit the chain or the view: like PARA, they wait while the pedal is busy (a preset load, a settings

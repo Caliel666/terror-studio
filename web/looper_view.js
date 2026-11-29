@@ -219,6 +219,8 @@ export class LooperView {
   }
 
   // ---- modes: Effects (the GP-5 gets the presses) and Loop (the looper gets them)
+  /** The audio is on: B+C on the controller then switch Loop mode instead of reaching the GP-5. */
+  get running() { return !!this.node; }
   toggleMode() { this.setMode(this.mode === 'loop' ? 'effects' : 'loop'); }
   setMode(m) {
     this.mode = m; this.render(); this.keepLight(true);
