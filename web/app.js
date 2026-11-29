@@ -382,15 +382,18 @@ function showCredit(kind) {
   p.replaceChildren(logo, a, document.createTextNode(' · '), who, ...(c.license ? [document.createTextNode(' · '), lic] : []));
 }
 async function takeFromTone3000(kind, file, credit, name) {
+  await trainLoaded;
   pendingCredit[kind] = credit; fromTone3000 = true;
   try { await takeLibraryFile(file); } finally { fromTone3000 = false; }
   const prefix = libraryPrefix(kind);
   $(prefix + '-name').value = name;
   if (kind === 'cabs') { if (cabSource) processCab(); }
   showCredit(kind);
-  if (kind === 'amps' && state.nam && !state.worker) { $('amp-convert').click(); toast(`"${credit.title}" came from TONE3000. Converting it for the GP-5…`, 'ok'); }
+  // Without training audio, wait for it (the first time): converting at once left no moment to choose input.wav.
+  if (kind === 'amps' && state.nam && !state.worker && !state.train) { state.trainFirst = true; renderTrain(); toast(`"${credit.title}" came from TONE3000. Choose input.wav to convert it, or Convert to use the built-in test audio.`); }
+  else if (kind === 'amps' && state.nam && !state.worker) { $('amp-convert').click(); toast(`"${credit.title}" came from TONE3000. Converting it for the GP-5…`, 'ok'); }
   else if (kind === 'cabs' && state.cab) toast(`"${credit.title}" came from TONE3000. Ready to write to the pedal.`, 'ok');
-  $(prefix + '-import').scrollIntoView({ block: 'nearest' });
+  (state.trainFirst ? $('amp-training') : $(prefix + '-import')).scrollIntoView({ block: 'nearest' });
 }
 function uploaded(kind, number, label) {
   if (pendingCredit[kind]) {
@@ -506,6 +509,7 @@ async function takeAmpFile(f) {
   if (!fromTone3000) { delete pendingCredit.amps; showCredit('amps'); }
   if (state.worker) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
   state.record = null; state.nam = null; state.converted = false; $('amp-quality').hidden = true; $('amp-progress').hidden = true;
+  state.trainFirst = false; renderTrain();
   $('amp-dropname').textContent = f.name;
   const info = $('amp-info'); info.hidden = false;
   try {
@@ -527,6 +531,7 @@ dropZone($('amp-drop'), $('amp-file'), takeLibraryFile);
 $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replace(/[^\x20-\x7e]/g, ''); };
 $('amp-convert').onclick = () => {
   if (!state.nam || state.worker) return;
+  if (state.trainFirst) { state.trainFirst = false; renderTrain(); }
   const name = ($('amp-name').value || 'AMP').slice(0, 15), workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   const w = new Worker(new URL('./convert_worker.js?v=1.10.0', import.meta.url), { type: 'module' }); state.worker = w;
   const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
@@ -554,19 +559,44 @@ function renderTrain() {
   s.textContent = t ? `${t.name} · ${Math.round(t.x.length / t.rate)} s at ${t.rate / 1000} kHz` : 'Not chosen · built-in test audio is used';
   s.className = 'trainstate' + (t ? ' ok' : ''); $('train-clear').hidden = !t;
   $('train-pick').firstChild.textContent = t ? 'Change' : 'Choose input.wav';
+  // A capture from TONE3000 waiting for training audio: say so in the box, and convert once it is chosen.
+  const waiting = !!state.trainFirst && !t, box = $('amp-training');
+  box.classList.toggle('ask', waiting);
+  let p = $('train-ask');
+  if (!p && waiting) { p = document.createElement('p'); p.id = 'train-ask'; p.className = 'trainask'; p.textContent = 'Choose input.wav first: the conversion starts as soon as it is chosen. Without it, choose Convert to use the built-in test audio.'; box.querySelector('.traintop').after(p); }
+  if (p) p.hidden = !waiting;
 }
+// The chosen training audio stays in this browser (IndexedDB), so it is asked for only once, not on every visit.
+const TRAIN_DB = 'terror.train', TRAIN_KEY = 'audio';
+const trainDb = () => new Promise((ok, no) => { const r = indexedDB.open(TRAIN_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('train'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function keepTrain(t) {
+  try {
+    const db = await trainDb();
+    await new Promise((ok, no) => { const tx = db.transaction('train', 'readwrite'), s = tx.objectStore('train'); if (t) s.put(t, TRAIN_KEY); else s.delete(TRAIN_KEY); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); });
+    db.close();
+  } catch { /* private window or no room: kept for this visit only */ }
+}
+const trainLoaded = (async () => {
+  try {
+    const db = await trainDb();
+    const t = await new Promise((ok, no) => { const r = db.transaction('train').objectStore('train').get(TRAIN_KEY); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    db.close();
+    if (t?.x?.length && t.rate && !state.train) { state.train = { name: t.name, rate: t.rate, x: t.x }; renderTrain(); }
+  } catch { /* no stored training audio */ }
+})();
 $('train-file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const { rate, x } = readWav(new Uint8Array(await f.arrayBuffer()), 600, 'Training audio');
     if (x.length < rate * 20) throw new Error('Training audio should be at least 20 seconds long.');
-    state.train = { name: f.name, rate, x: Float32Array.from(x) };
+    state.train = { name: f.name, rate, x: Float32Array.from(x) }; keepTrain(state.train);
     if (!/input.*\.wav$/i.test(f.name)) toast('Using your own training audio. The official NAM input.wav is recommended.');
     else toast('Training audio set: conversions now use input.wav.', 'ok');
   } catch (err) { toast(`${f.name}: ${err.message}`, 'bad'); }
   renderTrain();
+  if (state.train && state.trainFirst && state.nam && !state.worker && !state.record) $('amp-convert').click();   // the TONE3000 capture that was waiting
 };
-$('train-clear').onclick = () => { state.train = null; renderTrain(); };
+$('train-clear').onclick = () => { state.train = null; keepTrain(null); renderTrain(); };
 $('amp-cancel').onclick = () => { if (state.worker) { state.worker.terminate(); state.worker = null; $('amp-progress').hidden = true; toast('Conversion cancelled.'); updateButtons(); } };
 $('amp-download').onclick = () => {
   if (!state.record) return; const label = recordLabel(state.record);

@@ -304,6 +304,7 @@ export default {
     'Training audio should be at least 20 seconds long.': 'O áudio de treino precisa ter pelo menos 20 segundos.',
     'Using your own training audio. The official NAM input.wav is recommended.': 'Usando o seu próprio áudio de treino. O input.wav oficial do NAM é o recomendado.',
     'Training audio set: conversions now use input.wav.': 'Áudio de treino definido: agora as conversões usam o input.wav.',
+    "Choose input.wav first: the conversion starts as soon as it is chosen. Without it, choose Convert to use the built-in test audio.": "Escolha o input.wav primeiro: a conversão começa assim que ele for escolhido. Sem ele, clique em Converter para usar o áudio de teste embutido.",
     'Conversion cancelled.': 'Conversão cancelada.',
     'No matching cabinets.': 'Nenhum gabinete encontrado.',
     'No cabinets yet. Choose Add cabinet to import one.': 'Nenhum gabinete ainda. Use Adicionar gabinete para importar um.',
@@ -1064,6 +1065,7 @@ export default {
     // TONE3000
     'Check the internet connection and try again (error {}).': 'Confira a internet e tente de novo (erro {0}).',
     '"{}" came from TONE3000. Converting it for the GP-5…': '"{0}" veio do TONE3000. Convertendo para a GP-5…',
+    "\"{}\" came from TONE3000. Choose input.wav to convert it, or Convert to use the built-in test audio.": "\"{0}\" veio do TONE3000. Escolha o input.wav para converter, ou clique em Converter para usar o áudio de teste embutido.",
     '"{}" came from TONE3000. Ready to write to the pedal.': '"{0}" veio do TONE3000. Pronto para gravar no pedal.',
     '{} · Missing preset': '{0} · Preset ausente',
     // Community
