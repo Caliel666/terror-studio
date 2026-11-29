@@ -160,10 +160,11 @@ const looper = new LooperView($('looper'), {
   toast: (text, kind) => toast(text, kind),
   findController: async () => { await controller?.find(); looper.render(); },
   controllerReady: () => !!controller?.records,
+  feet: () => controller?.feet() || null,
   share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
 });
 controller = new ControllerView($('controller'), {
-  loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
+  loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
   chain: () => live.chainState,
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,
