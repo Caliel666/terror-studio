@@ -160,6 +160,17 @@ assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)),
   assert.ok(again.every(g => C.recognize(C.setupOfRecord(C.parseRecord(g[1]))).id === 'next'), 'every group plays B as "next preset"');
   assert.equal(C.recordAddress(1, 7), C.CHOC.BASE + (7 * 4 + 1) * C.CHOC.RECORD);
 }
+// The mode (byte 0): the records are played only in Advanced Custom (3). A controller left in Program Change is switched
+// by writing that one byte, as its app does; nothing else in the header changes.
+{
+  const head = await link.readHeader();
+  assert.equal(head.length, C.CHOC.BASE); assert.equal(head[C.CHOC.MODE], C.CHOC.ADVANCED);
+  sim.memory[0] = 0;                                              // Program Change, as a player had it
+  const before = sim.memory.slice();
+  await link.write(C.CHOC.MODE, Uint8Array.of(C.CHOC.ADVANCED));
+  assert.equal((await link.readHeader())[0], C.CHOC.ADVANCED);
+  assert.deepEqual([...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []), [0], 'only the mode byte changed');
+}
 // A long read is asked in pieces no bigger than the editor's own (1009 bytes).
 assert.equal((await link.read(0, 3000)).length, 3000);
 // Nothing answers: a clear error, not a hang.
