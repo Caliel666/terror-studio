@@ -66,8 +66,6 @@ export class ControllerView {
         <span class="ctlstate" data-role="state" role="status" aria-live="polite"></span>
         <label class="ctlbridge"><input type="checkbox" data-role="bridge" checked> Send presses to the GP-5</label>
         <span class="ctlgap"></span>
-        <label class="ctlgroup" title="A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set."><span>Group</span><select data-role="group"></select></label>
-        <button class="btn ghost small" type="button" data-role="copyall" title="Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.">Copy to every group</button>
         <button class="btn ghost small" type="button" data-role="tour">Tutorial</button>
         <button class="btn ghost small" type="button" data-role="find">Find controller</button>
         <button class="btn ghost small" type="button" data-role="demo">Demo</button>
@@ -91,7 +89,12 @@ export class ControllerView {
         </div>
         <p class="ctlhelp"><span>To set it up: plug the Chocolate Plus into this computer by USB with its switch on U, choose Find controller, set each footswitch and choose Write to controller.</span> <span>On stage: the setup stays in the controller. Plug its USB HOST port into the GP-5 and put its switch on H.</span> <span>Close the maker's editor (CubeSuite) while this page talks to the controller.</span></p>
       </div>
-      <fieldset class="ctlpanel" data-role="panel"><legend data-role="legend"></legend><div data-role="body"></div></fieldset>`;
+      <fieldset class="ctlpanel" data-role="panel"><legend data-role="legend"></legend>
+        <div class="ctlgroups">
+          <label class="ctlgroup" title="A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set."><span>Group</span><select data-role="group"></select></label>
+          <button class="btn ghost small" type="button" data-role="copyall" title="Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.">Copy to every group</button>
+        </div>
+        <div data-role="body"></div></fieldset>`;
     const row = this.q('row');
     SWITCH_NAMES.forEach((name, i) => {
       const b = el('button', 'ctlfs'); b.type = 'button'; b.dataset.sw = i;
