@@ -423,7 +423,7 @@
 @media (max-width: 1400px) { .lpfspair .lpfsrow b { display: none; } }   /* "Together": the B+C pill says it */
 @media (max-width: 1100px) { .lpfeet2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 901–1100 px: the bar takes two lines and the controller two rows; the page scrolls rather than cut the tracks. */
-@media (min-width: 901px) and (max-width: 1100px) { .main:has(#view-looper:not([hidden])) { height: max(100dvh, 800px) !important; } }
+@media (min-width: 901px) and (max-width: 1100px) { .main:has(#view-looper:not([hidden])) { height: max(100dvh, 820px) !important; } }
 /* The tuner on the page: over the tracks, the note large, a needle from −50 to +50 cents, green when in tune. */
 .lpstage { position: relative; }
 .lptuner { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 16px; border-radius: inherit; background: radial-gradient(ellipse at 50% 40%, #142235f5, #0b1320fa); --tc: #8fa5c0; }
