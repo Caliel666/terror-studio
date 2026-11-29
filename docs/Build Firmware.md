@@ -300,12 +300,12 @@ python tools/package_beta.py "$FROST_WORK/gp5-release" \
 Firmware stays separate from website hosting. Packaging does not publish,
 deploy, flash, establish audible continuity or approve a stable release.
 
-## 10. Publish the initial preview and deploy GitHub Pages
+## 10. Publish a preview release and deploy GitHub Pages
 
-The release has one firmware file, `Frost_GP5_0.1.0.bin`, containing
+The release has one firmware file, `Frost_GP5_0.1.1.bin`, containing
 USB audio, USB MIDI, BLE MIDI and all effect/preset/IR changes. The matching
 ZIP contains this same image plus the seven guides and public images.
-This is the initial preview release. USB audio/BLE and audible preset-switching
+This is a preview release. USB audio/BLE and audible preset-switching
 qualification remain open;
 include the supplied release notes and mark the GitHub release as a prerelease.
 
@@ -313,8 +313,8 @@ include the supplied release notes and mark the GitHub release as a prerelease.
    `origin`. Wait for **Actions → Host checks** to pass. Keep binaries,
    captures and compiler output outside the source repository.
 2. Open the repository's **Releases → Draft a new release**. Choose a new tag
-   **v0.1.0**, targeting the release commit on `main`. Use the title
-   **Frost 0.1.0**, paste the supplied `RELEASE_NOTES.md`, and select
+   **v0.1.1**, targeting the release commit on `main`. Use the title
+   **Frost 0.1.1**, paste the supplied `RELEASE_NOTES.md`, and select
    **Set as a pre-release**. Attach the `.bin`, matching `.zip`,
    `SHA256SUMS.txt` and `manifest.json` from the single release folder.
    Publish after reviewing the notes and remaining physical checks.
@@ -323,7 +323,7 @@ include the supplied release notes and mark the GitHub release as a prerelease.
    Pages availability for your account. Do not choose `/docs`: that folder
    contains Markdown guides, not the browser application.
 4. Open **Actions → Web tools (GitHub Pages) → Run workflow**. Choose branch
-   **main**, enter **v0.1.0** in **release_tag**, and run it. The tag
+   **main**, enter **v0.1.1** in **release_tag**, and run it. The tag
    must match the firmware version on this branch. Approve the `github-pages`
    environment if your repository requires it.
 5. The workflow runs source/converter/pedal-file checks, downloads only the
