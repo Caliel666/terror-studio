@@ -14,6 +14,25 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    // "Send a diagnostic" (web/diagnostic.js)
+    "Send a diagnostic": "Enviar diagnóstico",
+    "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing is sent until you choose Send.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada é enviado antes de você clicar em Enviar.",
+    "What happened": "O que aconteceu",
+    "e.g. with the Chocolate on H, every press goes back to preset 01": "ex.: com o Chocolate no H, toda pisada volta para o preset 01",
+    "Read the pedal again": "Ler o pedal de novo",
+    "Send": "Enviar",
+    "Copy": "Copiar",
+    "Copied.": "Copiado.",
+    "Could not copy: select the text and copy it.": "Não deu para copiar: selecione o texto e copie.",
+    "Reading the pedal…": "Lendo o pedal…",
+    "No pedal connected: only the website part goes.": "Nenhum pedal conectado: vai só a parte do site.",
+    "The diagnostic server is not set up on this copy of the site.": "O servidor de diagnóstico não está configurado nesta cópia do site.",
+    "Too many diagnostics from this connection today. Try again tomorrow.": "Muitos diagnósticos desta conexão hoje. Tente de novo amanhã.",
+    "The diagnostic could not be sent. Check the internet connection and try again.": "Não deu para enviar o diagnóstico. Confira a internet e tente de novo.",
+    "Something not working?": "Algo não funciona?",
+    "Send a diagnostic: the website reads what it can from the pedal (firmware, preset, chain and the last MIDI messages it received, also from a controller on its USB HOST port), the controller's setup and the page's errors, shows it to you, and sends it only when you choose Send. You get a code to pass on with your message. Nothing personal is sent.": "Envie um diagnóstico: o site lê o que consegue do pedal (firmware, preset, cadeia e as últimas mensagens MIDI que ele recebeu, também de um controlador na porta USB HOST), a configuração do controlador e os erros da página, mostra tudo para você e só envia quando você clicar em Enviar. Você recebe um código para mandar junto com a sua mensagem. Nada pessoal é enviado.",
+    "Something not working with the controller?": "Algo não funciona com o controlador?",
+    "and pass the code it gives you on.": "e mande o código que ele der.",
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
     'Terror Studio for GP-5': 'Terror Studio para GP-5',
@@ -1038,6 +1057,8 @@ export default {
   },
 
   patterns: {
+    "{} MIDI messages from the pedal.": "{0} mensagens MIDI do pedal.",
+    "Sent. Your code: {}. Pass it on with your message in the group.": "Enviado. Seu código: {0}. Mande junto com a sua mensagem no grupo.",
     // TONE3000
     'Check the internet connection and try again (error {}).': 'Confira a internet e tente de novo (erro {0}).',
     '"{}" came from TONE3000. Converting it for the GP-5…': '"{0}" veio do TONE3000. Convertendo para a GP-5…',

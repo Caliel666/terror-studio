@@ -17,6 +17,7 @@ import { startWelcome } from './welcome.js?v=1.10.0';
 import { Tone3000View } from './tone3000_view.js?v=1.10.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.10.0';
 import { detectFrost } from './onboarding.js?v=1.10.0';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.10.0';
 
 export const VERSION = '1.10.0';
 const $ = id => document.getElementById(id);
@@ -29,6 +30,7 @@ const state = {
   record: null, nam: null, worker: null, cab: null, dirty: false, train: null,
 };
 $('version').textContent = VERSION;
+startDiagnostics();
 startI18n();
 startSkins();
 
@@ -177,6 +179,13 @@ controller = new ControllerView($('controller'), {
     return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
   },
 });
+// "Send a diagnostic" (About page, Controller page): the pedal, the controller and the looper as the page knows them.
+const diagnosticHooks = {
+  pedal: () => state.mode === 'frost' ? state.pedal : null, mode: () => state.mode,
+  controller: () => controller?.diagnostic?.() ?? null,
+  looper: () => ({ mode: looper.mode, running: looper.running, drums: !!looper.state?.drumMode, audio: !!looper.ctx }),
+};
+for (const id of ['diag-open', 'diag-open-controller']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
 // The Community page: a loop opens in the Looper to be recorded over; a preset, amp model or cabinet goes through the
 // same import as a file chosen on the Presets or NAMs & IRs page.
 community = new CommunityView($('community'), {

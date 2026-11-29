@@ -140,6 +140,23 @@ const rm = new TextEncoder().encode('{}');
 await kvCall('/api/remove/' + kr.id, { method: 'POST', body: rm, headers: await signHeaders(owner, 'POST', '/api/remove/' + kr.id, '', rm) });
 assert.equal((await kvCall('/api/file/' + kr.id)).status, 404, 'and leaves KV when removed');
 
+// Diagnostic reports: anyone sends one and gets a code; only DIAG_TOKEN reads them; size, format and a daily limit.
+{
+  const send = (body, ip = '10.9.0.1') => call('/api/diagnostic', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), ip });
+  const rep = { format: 'terror-diagnostic', version: 1, note: 'Chocolate on H: every press goes back to preset 01', midi: { total: 3 } };
+  const d = await send(rep); assert.equal(d.status, 200); assert.match(d.json.id, /^R-[A-Z0-9]{6}$/);
+  assert.equal((await send({ hello: 1 })).status, 400, 'not a diagnostic'); assert.equal((await send('x'.repeat(300e3))).status, 413);
+  assert.equal((await call('/api/diagnostics')).status, 403, 'no token set: nobody reads them');
+  env.DIAG_TOKEN = 'secret-test-token';
+  assert.equal((await call('/api/diagnostics', { headers: { 'X-Diag-Token': 'wrong-token-xxxxx' } })).status, 403);
+  const list = await call('/api/diagnostics', { headers: { 'X-Diag-Token': 'secret-test-token' } });
+  assert.equal(list.json.reports[0].id, d.json.id); assert.match(list.json.reports[0].note, /preset 01/);
+  const got = await call('/api/diagnostics/' + d.json.id, { headers: { 'X-Diag-Token': 'secret-test-token' } });
+  assert.deepEqual(got.json.report, rep);
+  for (let i = 0; i < LIMITS.diagnostic; i++) assert.equal((await send(rep, '10.9.0.2')).status, 200);
+  assert.equal((await send(rep, '10.9.0.2')).status, 429, 'ten a day per address');
+}
+
 // Browsers on another site may call it (CORS), including the signed headers.
 const pre = await worker.fetch(new Request('http://c.test/api/publish', { method: 'OPTIONS' }), env);
 assert.equal(pre.status, 204); assert.equal(pre.headers.get('Access-Control-Allow-Origin'), '*'); assert.match(pre.headers.get('Access-Control-Allow-Headers'), /X-Sig/);

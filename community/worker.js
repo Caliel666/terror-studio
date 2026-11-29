@@ -17,7 +17,8 @@ export const KINDS = {
   model: { max: 4e6, exts: ['nam', 'fcm'] },
   cab: { max: 2e6, exts: ['wav'] },
 };
-export const LIMITS = { author: 30, ip: 60, report: 20 };   // per day
+export const LIMITS = { author: 30, ip: 60, report: 20, diagnostic: 10 };   // per day
+const MAX_DIAGNOSTIC = 256e3;
 const TYPE = { loop: 'audio/wav', cab: 'audio/wav', preset: 'application/json', model: 'application/octet-stream' };
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS authors (id TEXT PRIMARY KEY, pub TEXT NOT NULL, nick TEXT NOT NULL, nick_lc TEXT NOT NULL UNIQUE,
@@ -31,12 +32,15 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS items_author ON items (author, created)',
   'CREATE TABLE IF NOT EXISTS seen (sig TEXT PRIMARY KEY, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, day INTEGER NOT NULL)',
+  // Diagnostic reports sent from the website (web/diagnostic.js): read only with DIAG_TOKEN.
+  'CREATE TABLE IF NOT EXISTS diagnostics (id TEXT PRIMARY KEY, at INTEGER NOT NULL, who TEXT NOT NULL, size INTEGER NOT NULL, body TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS diagnostics_at ON diagnostics (at)',
   'CREATE TABLE IF NOT EXISTS reports (item TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT \'\')',
 ];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Key, X-Time, X-Sig, X-Meta',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Key, X-Time, X-Sig, X-Meta, X-Diag-Token',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -304,6 +308,35 @@ async function page(id, req, env, url) {
   return shell(lang, `${it.title} · ${it.nick} · Terror Studio`, body, og);
 }
 
+/** A diagnostic report from the website's "Send a diagnostic" (web/diagnostic.js): anyone may send one (no account, as
+ *  the rest of the site), 10 a day per address, up to 256 KB of JSON. It gets a short code (R-XXXXXX) that the
+ *  player passes on; only the holder of DIAG_TOKEN (a secret of the worker) can list and read them. */
+async function diagnostic(req, env) {
+  const ip = await who_ip(req, env), text = await req.text();
+  if (text.length > MAX_DIAGNOSTIC) throw new Fail(413, 'too-big');
+  let data; try { data = JSON.parse(text); } catch { throw new Fail(400, 'bad-file'); }
+  if (!data || typeof data !== 'object' || data.format !== 'terror-diagnostic') throw new Fail(400, 'bad-file');
+  await bump(env, 'd:' + ip, LIMITS.diagnostic);
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6));
+  const id = 'R-' + [...r].map(x => abc[x % abc.length]).join('');
+  await env.DB.prepare('INSERT INTO diagnostics (id, at, who, size, body) VALUES (?, ?, ?, ?, ?)').bind(id, Date.now(), ip, text.length, text).run();
+  return json({ id });
+}
+function diagToken(req, env) {
+  const want = String(env.DIAG_TOKEN || ''), got = req.headers.get('X-Diag-Token') || '';
+  if (!want || got.length !== want.length || got !== want) throw new Fail(403, 'admin');
+}
+async function diagnostics(req, env, id) {
+  diagToken(req, env);
+  if (id) {
+    const row = await env.DB.prepare('SELECT * FROM diagnostics WHERE id = ?').bind(id).first();
+    if (!row) throw new Fail(404, 'not-found');
+    return json({ id: row.id, at: row.at, size: row.size, report: JSON.parse(row.body) });
+  }
+  const { results } = await env.DB.prepare('SELECT id, at, size, body FROM diagnostics ORDER BY at DESC LIMIT 50').all();
+  return json({ reports: results.map(r => { let note = ''; try { note = String(JSON.parse(r.body).note || '').slice(0, 120); } catch { /* kept as sent */ } return { id: r.id, at: r.at, size: r.size, note }; }) });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, get = req.method === 'GET' || req.method === 'HEAD', post = req.method === 'POST';
@@ -334,6 +367,9 @@ export default {
         try { await report(m[1], req, env, 'from the public page'); } catch (e) { if (!(e instanceof Fail)) throw e; }
         return shell(lang, w.reported, `<h1>${esc(w.reported)}</h1>`);
       }
+      if (post && p === '/api/diagnostic') return await diagnostic(req, env);
+      if (get && p === '/api/diagnostics') return await diagnostics(req, env, null);
+      if (get && (m = p.match(/^\/api\/diagnostics\/(R-[A-Z0-9]{6})$/))) return await diagnostics(req, env, m[1]);
       if (get && p === '/') return json({ name: 'Terror Studio community', ok: true });
       throw new Fail(404, 'not-found');
     } catch (e) {
