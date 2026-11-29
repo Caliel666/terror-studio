@@ -253,6 +253,10 @@ select {
   .breadcrumb { display: none; }
   .topbar { justify-content: flex-end; padding-inline: 16px; }
   .topright { gap: 8px; }
+  /* Terror Studio: "Instalar o Terror Studio" is longer; the buttons take less padding and the language menu drops
+     its globe (the menu keeps its "Language" label), so the bar still fits one line at 1024px in Portuguese. */
+  .topright .btn { padding-inline: 12px; font-size: 13px; }
+  .langicon { display: none; }
 }
 /* Wider, the page name takes only the room the buttons leave and ends in an ellipsis: a long one (Portuguese, the
    controller page) pushed the buttons onto a second line at 1280px. */

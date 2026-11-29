@@ -50,7 +50,7 @@
 @media (min-width: 761px) {
   /* Never shorter than 640px: under that the knobs no longer fit, so a very short window scrolls the page instead
      of cutting the pedals or putting the hint on the knobs. */
-  .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: max(100dvh, 640px); }
+  .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: max(100dvh, 655px); }   /* Terror Studio: its footer takes two lines (measured) */
   .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
   #view-live:not([hidden]):has(> #live-panel:not([hidden])) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 }
@@ -302,9 +302,9 @@
 }
 @media (min-width: 761px) and (max-width: 959px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 960px); } }
 @media (min-width: 1280px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 850px); } }
-@media (min-width: 1366px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 800px); } }
+@media (min-width: 1366px) { .main:has(#view-controller:not([hidden])) { height: max(100dvh, 820px); } }   /* Terror Studio: longer help */
 @media (min-width: 1600px) {
-  .main:has(#view-controller:not([hidden])) { height: max(100dvh, 770px); }
+  .main:has(#view-controller:not([hidden])) { height: max(100dvh, 790px); }
 }
 @media (min-width: 761px) and (max-height: 820px) {
   #view-controller .ctlbody { padding: 18px 20px 20px; }
@@ -452,7 +452,7 @@
 @media (min-width: 901px) {
   /* Never shorter than the tracks need (measured 640px from 1024 to 2560px wide, in English and Portuguese): a
      shorter window scrolls the page instead of cutting the section buttons and Play all. */
-  .main:has(#view-looper:not([hidden])) { height: max(100dvh, 640px); }
+  .main:has(#view-looper:not([hidden])) { height: max(100dvh, 655px); }   /* Terror Studio: its footer takes two lines (measured) */
   .main:has(#view-looper:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
   .main:has(#view-looper:not([hidden])) .footer { padding-top: 8px; }
   #view-looper:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -480,7 +480,7 @@
 @container (max-width: 640px) { #view-looper .lpbtns { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .lptrack.muted [data-cmd="mute"], .lptrack.rev [data-cmd="reverse"] { background: var(--surface3); box-shadow: inset 0 0 0 1px var(--blue); }
 /* Terror skin: the accents that style.css draws in Frost blue directly. */
-[data-skin="terror"] .btn.primary { border-color: #ff6a78; background: linear-gradient(135deg, #ff6b7a, #d4142b); color: #fff; box-shadow: 0 8px 28px #ff2a3c33; }
+[data-skin="terror"] .btn.primary { border-color: #ff6a78; background: linear-gradient(135deg, #d92639, #a10f22); color: #fff; box-shadow: 0 8px 28px #ff2a3c33; }   /* white text 4.9:1 at the light end (#ff6b7a was 2.75:1) */
 [data-skin="terror"] .nav a.active { background: linear-gradient(90deg, #5a1520, #2a0d12); border-color: #a3283a; color: #ffe9ec; }
 [data-skin="terror"] .model-tabs .btn[aria-pressed="true"] { background: #5a1520; color: #ffe9ec; border-color: #a3283a; }
 [data-skin="terror"] .upload-result { border-color: #a3283a; }
