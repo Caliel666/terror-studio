@@ -153,9 +153,10 @@ const looper = new LooperView($('looper'), {
   toast: (text, kind) => toast(text, kind),
   findController: async () => { await controller?.find(); looper.render(); },
   controllerReady: () => !!controller?.records,
+  feet: () => controller?.feet() || null,
 });
 controller = new ControllerView($('controller'), {
-  loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
+  loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
   chain: () => live.chainState,
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,

@@ -207,7 +207,7 @@ export class ControllerView {
         this.lit[n] = press;
         const who = `Footswitch ${SWITCH_NAMES[n]} ${press ? 'pressed' : 'released'}`;
         this.q('last').textContent = inLoop ? `${who}, played on the looper` : out ? `${who}, passed to the GP-5` : who;
-        if (loop && inLoop) this.loopFoot(cc, n);
+        if (loop) { loop.foot?.(n, press); if (inLoop) this.loopFoot(cc, n); }
         this.render();
       }
       return;
@@ -240,6 +240,15 @@ export class ControllerView {
     }
     if (cc === 29 && w?.n === n) { clearTimeout(w.timer); this.pairWait = null; loop.press(n); }
     if (cc === 28 || cc === 38) loop.press(n); else if (cc === 29) loop.release(n);
+  }
+  /** What each footswitch does in Effects mode, for the Looper page: [press, double press, hold] labels ('' = nothing), or null. */
+  feet() {
+    if (!this.records) return null;
+    return [0, 1, 2, 3].map(i => {
+      const g = this.gestures(i);
+      if (!g.legacy) return [g.tap, g.double, g.hold].map(x => x.kind === 'none' ? '' : this.actionLabel(x));
+      const [plate, sub] = this.plate(i); return [sub ? `${plate} · ${sub}` : plate, '', ''];
+    });
   }
   bridgeOut() { return this.q('bridge').checked && !this.demo ? this.gp5() : null; }
   gp5() { return this.hooks.gp5Out?.() || (this.access ? [...this.access.outputs.values()].find(p => GP5.test(p.name)) : null); }
