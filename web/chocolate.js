@@ -255,6 +255,44 @@ export function describeAction(x) {
   return kind === 0 ? 'nothing' : kind === 5 ? 'CTL' : kind === 2 ? `PC ${a}` : kind === 3 ? `CC ${a} toggled` : kind === 4 ? `CC ${a} = ${b} / ${c}` : `CC ${a} = ${b}`;
 }
 
+// ---- B+C on the way to the GP-5 while the website's looper runs ----
+// In Effects mode the page passes the footswitches on to the GP-5, but B+C pressed together switch the looper to Loop
+// mode, so the GP-5 must not run its own B+C action as well. Each press arrives as its definition bytes and then
+// CC 28 / CC 38 = n. The gate holds a B or C press that is part of the pair (CC 38) back, with its definition, for the
+// pair window: if the neighbour joins, both presses and their releases are dropped and toggle() runs; otherwise the
+// held press goes on to the GP-5 unchanged (which then waits its own 0.1 s for a neighbour, so a tap tempo keeps its
+// spacing). Dropping the definition bytes too keeps their pair bytes from being applied to the next press on the pedal.
+export class PairGate {
+  /** send(msg) to the GP-5, toggle() the looper's mode; now/later/cancel: the clock and timers (injected in tests). */
+  constructor({ send, toggle, now = () => performance.now(), later = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t), window = 100 }) {
+    Object.assign(this, { send, toggle, now, later, cancel, window });
+    this.buf = []; this.pending = null; this.dropped = new Set();
+  }
+  /** One channel-16 message [0xBF, cc, value]. pairs: B+C switch the looper (its audio runs); forward: Effects mode
+   * (in Loop mode the looper has the presses and nothing goes to the GP-5). */
+  feed(d, { pairs = true, forward = true } = {}) {
+    const cc = d[1], n = d[2];
+    if (cc === 29 && this.dropped.delete(n)) return;           // the release of a press that switched the looper
+    if (!forward) { this.buf = []; return; }
+    if (!pairs) { this.flush(); this.flushBuf(); this.out(d); return; }
+    this.buf.push(d);
+    if (cc === 38 && (n === 1 || n === 2)) {
+      const group = this.buf, p = this.pending; this.buf = [];
+      if (p && p.n === 3 - n && this.now() - p.t <= this.window) {
+        this.cancel(p.timer); this.pending = null; this.dropped.add(p.n); this.dropped.add(n); this.toggle(); return;
+      }
+      this.flush();
+      this.pending = { n, t: this.now(), group, timer: this.later(() => this.flush(), this.window) };
+      return;
+    }
+    if (cc === 28 || cc === 29 || cc === 38) { if (cc === 29 && this.pending?.n === n) this.flush(); this.flushBuf(); }
+  }
+  /** The held press, now that no neighbour can join it. */
+  flush() { const p = this.pending; if (!p) return; this.pending = null; this.cancel(p.timer); for (const m of p.group) this.out(m); }
+  flushBuf() { const b = this.buf; this.buf = []; for (const m of b) this.out(m); }
+  out(m) { try { this.send(m); } catch { /* the pedal went away */ } }
+}
+
 // ---- the link: one question at a time, each answered or timed out ----
 export class ChocolateLink {
   /** out: {send(bytes)}; the caller hands every received message to receive(). */

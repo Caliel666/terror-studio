@@ -155,7 +155,7 @@ const looper = new LooperView($('looper'), {
   controllerReady: () => !!controller?.records,
 });
 controller = new ControllerView($('controller'), {
-  loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
+  loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
   presets: () => state.presets,
   chain: () => live.chainState,
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,

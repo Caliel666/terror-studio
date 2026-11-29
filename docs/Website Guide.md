@@ -380,8 +380,12 @@ and pick the GP-5 for input and output.
 
 With the M-VAVE Chocolate Plus set up on the Controller page, **B+C** pressed
 together switch between Effects mode (presses go to the GP-5) and Loop mode (they
-play the looper; loops keep running in Effects mode). Hold **D** in Loop mode for
-drum mode. The GP-5 shows the looper on its footswitch light and screen
+play the looper; loops keep running in Effects mode). Give B+C an action on the
+Controller page first: that makes B and C report themselves as a pair. While the
+looper's audio is on, B+C only switch the mode and the GP-5 does not run that
+action; a B or C press on its own reaches the GP-5 0.1 s later than usual. With
+the audio off, B+C run their action on the GP-5. The mode button at the top of the
+Looper page switches too. Hold **D** in Loop mode for drum mode. The GP-5 shows the looper on its footswitch light and screen
 (CC 42 to 44 on channel 16, see [MIDI commands](Midi%20Command.md)).
 
 ## Firmware
