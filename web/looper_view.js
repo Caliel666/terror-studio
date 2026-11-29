@@ -6,7 +6,7 @@
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
 // A loop from the Community page opens on track 1 to be recorded over, and the mix is shared back as a reply.
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES } from './looper_engine.js?v=1.10.0';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.10.0';
 import { detectPitch, noteOf } from './tuner.js?v=1.10.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -398,8 +398,10 @@ export class LooperView {
       if (this.tuner) { clearInterval(this.tuner.timer); try { this.tuner.src.disconnect(); this.tuner.sink.disconnect(); } catch { /* closed */ } this.tuner = null; }
       this.q('tunerbox').hidden = true; this.q('tuner').setAttribute('aria-pressed', 'false'); return;
     }
+    if (this.tuner || this.tunerStarting) return;
+    // A second click while the audio starts must not start it again and build a second tuner whose timer never stops.
+    if (!this.ctx) { this.tunerStarting = true; try { await this.startAudio(); } finally { this.tunerStarting = false; } }
     if (this.tuner) return;
-    if (!this.ctx) await this.startAudio();
     if (!this.ctx || !this.stream) return;                          // the audio did not start: startAudio said why
     const ctx = this.ctx, src = ctx.createMediaStreamSource(this.stream), an = ctx.createAnalyser(), sink = ctx.createGain();
     an.fftSize = 4096; sink.gain.value = 0; src.connect(an); an.connect(sink); sink.connect(ctx.destination);   // pulled, silent
@@ -473,16 +475,10 @@ export class LooperView {
     let map, pair, note = '';
     if (shown === 'drums') {
       const page = s?.drumPage ?? 0, set = DRUM_PAGES[page] || [];
-      map = [[PIECES[set[0]], '—', '—'], [PIECES[set[1]], '—', '—'], [PIECES[set[2]], '—', '—'], ['Next set of drums', 'Clear the pattern', 'Back to Loop mode']];
+      map = DRUM_MAP.map((row, i) => i < 3 ? [PIECES[set[i]], '—', '—'] : row.map(x => x || '—'));   // A–C: the drums of the set shown
       pair = 'Effects mode'; note = 'Click a footswitch here to try it; hold the mouse 2 s for a hold.';
     } else if (shown === 'loop') {
-      const k = s?.tracks?.[s.sel ?? 0], st = k?.state || 'empty', loopYet = !!s?.len;
-      const a = { empty: 'Record', count: 'Cancel the count-in', arm: 'Cancel', rec: 'Close the loop and overdub', dub: 'Stop overdubbing', play: 'Overdub', stop: 'Play' }[st] || 'Record';
-      const playing = !!s?.tracks?.some(t => t.state === 'play' || t.state === 'dub');
-      map = [[a, 'Stop the track', st === 'stop' || st === 'empty' ? 'Clear the track' : 'Undo'],
-        ['Previous track', playing ? 'Stop all' : 'Play all', 'Redo'],
-        ['Next track', 'Reverse the track', 'Clear the track'],
-        [loopYet ? (k?.muted ? 'Unmute the track' : 'Mute the track') : 'Tap tempo', loopYet ? 'Next section' : 'Tap tempo', 'Drum mode']];
+      map = footMapNow(s);                                          // looper_engine.js, next to FOOT_MAP
       pair = 'Effects mode'; note = this.node ? 'Click a footswitch here to try it; hold the mouse 2 s for a hold.' : 'Start the audio to play the looper.';
     } else {
       const set = this.hooks.feet?.();

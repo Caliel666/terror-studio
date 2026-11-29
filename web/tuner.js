@@ -4,7 +4,8 @@
 // Plain functions, no DOM: tests/js/tuner.mjs checks them with made-up strings.
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const LOW_HZ = 60, HIGH_HZ = 1400, THRESHOLD = 0.15, SILENCE_RMS = 0.004;
+// LOW_HZ 40: A1 (55 Hz, a 7-string in drop A) and F#1 (46 Hz, an 8-string) fit in the page's 4096-sample buffer.
+const LOW_HZ = 40, HIGH_HZ = 1400, THRESHOLD = 0.15, SILENCE_RMS = 0.004;
 
 /** The fundamental of buf (Float32Array of samples) in Hz, or null when it is too quiet or not a clear note. */
 export function detectPitch(buf, rate) {
@@ -23,7 +24,9 @@ export function detectPitch(buf, rate) {
   for (let t = minLag; t <= maxLag; t++) {
     if (cm[t] < THRESHOLD) { while (t + 1 <= maxLag && cm[t + 1] < cm[t]) t++; tau = t; break; }
   }
-  if (tau < 0) return null;
+  // A dip still falling at the longest lag searched is a note below LOW_HZ: say nothing rather than the lowest note
+  // (55 Hz with a 60 Hz floor read as B1, −49 cents).
+  if (tau < 0 || tau >= maxLag) return null;
   // The parabola goes through the raw difference: the normalised one leans toward longer lags (sharp notes read flat).
   const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
   const shift = den ? (a - c) / (2 * den) : 0;
