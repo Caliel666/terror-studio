@@ -164,6 +164,14 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(11,0xbf,40,2);self.settle(40);c.ge_midi(11,0xbf,41,3);self.settle(100)   # BLUE, then DIM WHITE; 2 s later
         c.ge_reboot();self.settle()
         self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(2,3))                # saved with the global settings
+    def test_led_colour_waiting_to_be_saved_survives_a_dsp_reconnect(self):
+        """A DSP reconnect (fw_dsp_ready -> midi_init) within the 1.5 s save delay used to drop the pending save."""
+        c=self.c
+        c.ge_midi(11,0xbf,40,7);c.ge_midi(11,0xbf,41,2)                                # ORANGE when on, DIM BLUE when off
+        self.settle(10);c.ge_reconnect()                                               # 0.2 s later the DSP comes back
+        self.settle();self.settle(100)                                                 # idle again, 2 s later
+        c.ge_reboot();self.settle()
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(7,2))                # still saved
     def test_looper_state_shows_on_the_footswitch_light(self):
         """CC 42 on channel 16 (the website's looper): the light shows its state while the page keeps sending it."""
         c=self.c;LED=lambda r,g,b:0x01000000|r|(g<<8)|(b<<16)
@@ -189,7 +197,7 @@ class MidiTests(live_tests.LiveHostTests):
         for packet in ((11,0xb1,32,127),(27,0xb0,32,127),(12,0xb0,32,127),(11,0xb0,32,255),(11,0xb0,39,127)):
             self.c.ge_midi(*packet)
         self.settle();self.assertEqual(self.slot(0),before)
-        self.assertEqual(self.host([0x7e,0x1e]),b'\x7e\x1e\x01FROST_FW:0.1.0\x00')
+        self.assertEqual(self.host([0x7e,0x1e]),b'\x7e\x1e\x01FROST_FW:0.1.1\x00')
     def test_scene_is_one_revision_and_replays_after_lost_reply(self):
         before=self.chain()[3]
         expected=[int(t!=255 and bool(21&(1<<s))) for s,t in enumerate(self.chain()[0])]

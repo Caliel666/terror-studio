@@ -6,8 +6,8 @@
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
 // A loop from the Community page opens on track 1 to be recorded over, and the mix is shared back as a reply.
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES } from './looper_engine.js?v=1.9.1';
-import { detectPitch, noteOf } from './tuner.js?v=1.9.1';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES } from './looper_engine.js?v=1.10.0';
+import { detectPitch, noteOf } from './tuner.js?v=1.10.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -260,6 +260,8 @@ export class LooperView {
   // ---- modes: Effects (the GP-5 gets the presses), Loop (the looper gets them) and drum mode (Loop with A, B and C
   // playing drums). Each one is a choice of its own: before, one button switched Loop and Effects while drum mode
   // stayed on underneath, so after a hold of D it went DRUMS -> EFFECTS -> DRUMS and Loop was out of reach.
+  /** The audio is on: B+C on the controller then switch Loop mode instead of reaching the GP-5 (PairGate, chocolate.js). */
+  get running() { return !!this.node; }
   shown() { return this.mode !== 'loop' ? 'effects' : this.state?.drumMode ? 'drums' : 'loop'; }
   toggleMode() { this.choose(this.mode === 'loop' ? 'effects' : 'loop'); }        // B+C on the controller
   choose(m) {
@@ -297,7 +299,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100 }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.9.1', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.10.0', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
