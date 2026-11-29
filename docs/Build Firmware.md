@@ -112,7 +112,20 @@ Visual Studio's LLVM tools for these checks.
 
 This profile uses the pedal input and enables audio output. It includes the
 controller IR link, factory preset initialization, USB audio and BLE MIDI.
-This is the single distributed firmware configuration:
+This is the single distributed firmware configuration. It needs a built-in
+cabinet: release images embed the CC0 "Cookie Monster" cabinet (see
+THIRD_PARTY_NOTICES.md), attached to the
+[v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1)
+as `01-cookie-monster.wav`. Download it into the work directory and check it:
+
+```sh
+curl -fL https://github.com/freelender/frost-gp5/releases/download/v0.1.1/01-cookie-monster.wav \
+  -o "$FROST_WORK/01-cookie-monster.wav"
+echo "48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f  $FROST_WORK/01-cookie-monster.wav" \
+  | sha256sum --check
+```
+
+Then stage and build:
 
 ```sh
 python tools/prepare_gp5.py \
@@ -121,7 +134,8 @@ python tools/prepare_gp5.py \
   --stage "$FROST_WORK/gp5-release" \
   --audio-input adc --audio-output line-test \
   --control-scheduler --large-code --xflash --overlays \
-  --reverb-int16 --dsp-usage --ir-link
+  --reverb-int16 --dsp-usage --ir-link \
+  --cab-ir "$FROST_WORK/01-cookie-monster.wav" --cab-ir-taps 512
 bash tools/build_gp5.sh "$FROST_WORK/gp5-release" "$FROST_WORK/toolchains"
 ```
 
@@ -131,19 +145,20 @@ Use the full options shown above: the historical bare-default diagnostic
 configuration does not fit the current complete effect library in flash.
 Do not enlarge memory regions to bypass a linker overflow.
 
-Without a supplied cabinet, source builds use the synthetic diagnostic FIR
-in `tests/fixtures/diagnostic_ir.h`. Release images embed the CC0 "Cookie
-Monster" cabinet instead (see THIRD_PARTY_NOTICES.md), so the result will not
-sound identical. To match a release, download `01-cookie-monster.wav` from
-[OrbitCab](https://github.com/darwinscat/orbitcab/tree/main/resources/ir), or
-bake your own cabinet, with these staging options:
+With this cabinet the DSP and DSP-data sections match the release byte for
+byte. Leave out `--cab-ir` and the build falls back to the synthetic diagnostic
+FIR in `tests/fixtures/diagnostic_ir.h`. That FIR is stored as 512 floats
+(2 KB) instead of 512 16-bit coefficients (1 KB), and the DSP link then fails
+with `region FLASH overflowed`. To bake your own cabinet instead, pass its WAV
+the same way:
 
 ```sh
 --cab-ir /absolute/path/outside/repository/cabinet.wav --cab-ir-taps 512
 ```
 
-The 512-tap option requires the compact-reverb profile shown above. Use only
-assets you are entitled to use/share. No private capture, cabinet, generated
+A different cabinet changes only the cabinet table and its scale in the DSP
+section. The 512-tap option requires the compact-reverb profile shown above.
+Use only assets you are entitled to use/share. No private capture, cabinet, generated
 model bank or proprietary stock firmware is needed for a source build.
 
 Each stage directory must be new. Staging copies the locked platform and
