@@ -120,6 +120,8 @@ export class ControllerView {
     this.q('write').onclick = () => this.write();
   }
   get dirty() { return this.setups.some((s, i) => !same(recordOfSetup(s), this.saved[i])); }
+  /** Something to write: a change, or other groups of the controller that do not play this setup. */
+  get pending() { return this.dirty || !!this.otherGroups; }
 
   // ---- the effects of the preset playing now on the GP-5 (names only: MIDI addresses chain positions) ----
   effect(block) {
@@ -162,26 +164,30 @@ export class ControllerView {
     if (!this.link || this.busy) return;
     this.busy = true; this.say('Reading the controller…');
     try {
-      const all = await this.link.readSwitches();
-      this.records = [0, 1, 2, 3].map(i => all.slice(i * CHOC.RECORD, (i + 1) * CHOC.RECORD));
+      // All 8 groups: A+B and C+D on the controller change its group, and in another group the footswitches send
+      // that group's setup (a new Chocolate Plus: PC 0, preset 01, on every press). The page edits group 1 and
+      // writes the setup to every group, so it plays the same whichever group the controller is in.
+      this.groups = await this.link.readGroups();
+      this.records = this.groups[0];
       this.setups = this.records.map(r => setupOfRecord(parseRecord(r)));
       this.saved = this.setups.map(recordOfSetup);
+      this.otherGroups = this.groups.slice(1).filter(g => g.some((r, i) => !same(recordOfSetup(setupOfRecord(parseRecord(r))), this.saved[i]))).length;
       this.custom = this.setups.map(s => recognize(s).id === 'custom');
       this.busy = false; this.say('');
     } catch (e) { this.busy = false; this.records = null; this.say(e.message || String(e), 'bad'); }
   }
   async write() {
-    if (!this.link || !this.records || this.busy || !this.dirty) return;
+    if (!this.link || !this.records || this.busy || !this.pending) return;
     this.busy = true; this.say('Writing to the controller…');
     try {
-      for (let i = 0; i < 4; i++) {
-        const want = recordOfSetup(this.setups[i]);
-        if (same(want, this.saved[i])) continue;
-        await this.link.write(recordAddress(i), buildRecord(this.records[i], want));
+      for (let g = 0; g < CHOC.GROUPS; g++) for (let i = 0; i < 4; i++) {
+        const want = recordOfSetup(this.setups[i]), now = this.groups?.[g]?.[i];
+        if (now && same(recordOfSetup(setupOfRecord(parseRecord(now))), want)) continue;
+        await this.link.write(recordAddress(i, g), buildRecord(now || this.records[i], want));
       }
       const wanted = this.setups.map(recordOfSetup);
       this.busy = false; await this.read();
-      if (!same(this.saved, wanted)) throw new Error('The controller did not keep the new setup. Read it again and retry.');
+      if (!same(this.saved, wanted) || this.otherGroups) throw new Error('The controller did not keep the new setup. Read it again and retry.');
       this.writes++;
       this.hooks.toast?.(this.demo ? 'Saved in the simulated controller.' : 'Saved in the controller. It keeps this setup on the GP-5 too.', 'ok');
     } catch (e) { this.busy = false; this.say(e.message || String(e), 'bad'); this.hooks.toast?.('Writing to the controller failed.', 'bad'); }
@@ -256,7 +262,7 @@ export class ControllerView {
   diagnostic() {
     const hex = r => Array.from(r || [], b => b.toString(16).padStart(2, '0')).join(' ');
     return { found: !!this.records, demo: !!this.demo, name: this.q('name')?.textContent || null, bridge: !!this.q('bridge')?.checked,
-      unsaved: !!this.dirty, footswitches: this.records ? this.records.map((r, i) => ({ sw: SWITCH_NAMES[i], shows: this.plate(i).filter(x => typeof x === 'string' && x).join(' · '), record: hex(r) })) : null };
+      unsaved: !!this.dirty, otherGroups: this.otherGroups ?? null, footswitches: this.records ? this.records.map((r, i) => ({ sw: SWITCH_NAMES[i], shows: this.plate(i).filter(x => typeof x === 'string' && x).join(' · '), record: hex(r) })) : null };
   }
   gp5() { return this.hooks.gp5Out?.() || (this.access ? [...this.access.outputs.values()].find(p => GP5.test(p.name)) : null); }
   /** What pressing the selected footswitch would send (as the setup on this page stands), also to the GP-5.
@@ -345,6 +351,7 @@ export class ControllerView {
       : !this.link ? { text: 'Not connected. Plug the controller in by USB (switch on U).', kind: '' }
       : !this.records ? { text: 'Could not read the controller.', kind: 'bad' }
       : this.dirty ? { text: 'Changes not written to the controller yet.', kind: 'warn' }
+      : this.otherGroups ? { text: 'Other groups of the controller are set up differently. A+B and C+D change its group, and there every footswitch sends something else (on a new Chocolate, PC 0: preset 01 at every press). Choose Write to put this setup in all 8 groups.', kind: 'warn' }
       : { text: this.demo ? 'Demo controller.' : 'Controller ready.', kind: 'ok' });
     const s = this.q('state'); s.textContent = n.text; s.dataset.kind = n.kind;
   }
@@ -406,7 +413,7 @@ export class ControllerView {
     });
     this.root.classList.toggle('offline', !on);
     this.q('reread').disabled = !on || this.busy;
-    this.q('write').disabled = !on || this.busy || !this.dirty;
+    this.q('write').disabled = !on || this.busy || !this.pending;
     this.q('find').disabled = this.q('demo').disabled = this.busy;
     this.q('legend').textContent = this.sel < 4 ? `Footswitch ${SWITCH_NAMES[this.sel]}` : `Footswitches ${SWITCH_NAMES[this.sel - 4]}+${SWITCH_NAMES[this.sel - 3]} together`;
     this.q('panel').disabled = !on || this.busy;
