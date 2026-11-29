@@ -303,12 +303,30 @@ export class LiveView {
   async chainMode(dual) {
     const c = this.chainState;
     if (!c?.editable || this.busy || this.paused || this.pending.size) return;
+    // After a block changes, the pedal fades and commits the new chain for a moment and refuses the next edit
+    // meanwhile: each step is tried again for up to ~3 s.
+    const again = async fn => { for (let i = 0; i < 20; i++) { if (await fn()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
+    // One amp + effects: the pair's second amp goes (its block is emptied), so one amp plays and the room is free.
     if (!dual) {
-      if (this.pair?.heads) { this.ui.refused('Two amp heads in a row always play as a pair: to play them in series, put another block between them.'); return; }
-      if (this.pair) { this.selected = this.pair.b; await this.act(() => this.live.setParam(this.pair.b, STEREO, 0), 'value', true); }
+      if (!this.pair) return;
+      const { a, b } = this.pair; this.selected = a;
+      await this.act(() => again(() => this.live.setType(b, EMPTY)), 'one', true);
       return;
     }
-    if (this.pair) return;
+    // From one pair to the other kind, at once: both blocks change type where they are.
+    if (this.pair) {
+      if ((dual === 'heads') === !!this.pair.heads) return;
+      const { a, b } = this.pair, heads = dual === 'heads', ta = heads ? 45 : NAM, tb = heads ? 47 : NAM;
+      if (!fits(withType(withType(c.types, a, ta), b, tb))) {
+        this.ui.refused(heads ? 'Two amps need room: remove a heavy effect first.' : 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.');
+        return;
+      }
+      this.selected = b;
+      await this.act(async () => await again(() => this.live.setType(a, ta)) && await again(() => this.live.setEnabled(a, true))
+        && await again(() => this.live.setType(b, tb)) && await again(() => this.live.setEnabled(b, true))
+        && (heads || await again(() => this.live.setParam(b, STEREO, 1))), heads ? 'heads' : 'dual', true);
+      return;
+    }
     // Two amps (L/R): native heads, no STEREO to set; a missing one comes as US DELUXE CLEAN or BRIT CHIME 30.
     const heads = dual === 'heads', kind = heads ? t => HEADS.has(t) : t => t === NAM;
     const nams = c.order.filter(s => kind(c.types[s])), empties = c.order.filter(s => c.types[s] === EMPTY);
@@ -323,9 +341,6 @@ export class LiveView {
       if (!fits(t)) { this.ui.refused(heads ? 'Two amps need room: remove a heavy effect first.' : 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.'); return; } }
     this.outMode = undefined;                          // read the pedal's OUTPUT MODE again
     await this.act(async () => {
-      // After a block changes, the pedal fades and commits the new chain for a moment and refuses the next
-      // edit meanwhile: each step is tried again for up to ~3 s.
-      const again = async fn => { for (let i = 0; i < 20; i++) { if (await fn()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
       const add = async (s, t) => await again(() => this.live.setType(s, t)) && await again(() => this.live.setEnabled(s, true)) ? s : null;
       let a = nams[0], b = nams[1], ta = a == null ? 45 : c.types[a];
       if (a == null && (a = await add(empties.shift(), heads ? ta : NAM)) == null) return false;
@@ -648,6 +663,7 @@ export class LiveView {
     if (ok) this.ui.edited();
     else this.ui.refused(what === 'dual' ? 'The pedal did not set up two NAM blocks: the chain may not fit (DSP LIMIT), or this firmware has no STEREO switch on the NAM block.'
       : what === 'heads' ? 'The pedal did not set up the two amps: the chain may not fit (DSP LIMIT).'
+      : what === 'one' ? 'The pedal did not remove the second amp (it may be busy); try again in a moment.'
       : what === 'effect' ? 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
       : 'The pedal is busy; try again in a moment.');
