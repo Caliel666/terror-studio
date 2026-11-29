@@ -129,8 +129,7 @@ export default {
     'Drag & drop pedals to reorder': 'Arraste os pedais para reordenar',
     'Select a block to edit it.': 'Selecione um bloco para editar.',
     '6 SLOTS': '6 BLOCOS',
-    'Guitar': 'Guitarra',
-    'input': 'entrada',
+    'Input': 'Entrada',
     'Output': 'Saída',
     '→ slots 1–6 →': '→ blocos 1–6 →',   // INPUT and OUTPUT around it are knob names too: they stay
     'Use ← → to move between blocks': 'Use ← → para andar entre os blocos',

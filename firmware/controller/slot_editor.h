@@ -210,6 +210,10 @@ static void popup_tick(uint32_t now)
     if(editor.refusals!=popup_seen && code){popup_kind=code;popup_until=now+FROST_POPUP_MS;++generation;}
     popup_seen=editor.refusals;
     if(popup_kind && (int32_t)(now-popup_until)>=0){popup_kind=0;++generation;}
+    /* The website's looper went quiet (its tab closed): when its FROST_LOOP_KEEP_MS run
+     * out, redraw so the screen leaves the looper with the light (render_popup). */
+    {static unsigned loop_drawn;unsigned shown=loop_state && (uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS;
+     if(shown!=loop_drawn){loop_drawn=shown;++generation;}}
 }
 /* Footswitch tap tempo, only with GLOBAL SETTINGS -> TAP TEMPO -> TAP TEMPO ON
  * (OFF by default: the footswitch then behaves exactly as before). On a "tempo
