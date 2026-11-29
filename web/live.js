@@ -4,6 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.9.1';
 import { keepName } from './i18n.js?v=1.9.1';
+import { estimate, fits, withType, BUDGET } from './load_budget.js?v=1.9.1';
 const EMPTY = 255, NAM = 33, STEREO = 6;   // STEREO: the NAM block's dual AMP switch (engine/stereo.h)
 const HEADS = new Set([45, 46, 47, 48, 49, 50, 51, 61]);   // native amp heads: two in a row play as a pair
 let catalog = null;
@@ -235,9 +236,26 @@ export class LiveView {
       this.strip.appendChild(b);
     });
     this.layoutChain();
+    this.renderLoad(c);
     this.renderLibrary();
     await this.renderInspector();
     await this.updateChainMode(c);
+  }
+  /** The chain's DSP estimate against the pedal's limit (web/load_budget.js = engine/load_budget.h): at 100% the pedal
+   * refuses one more effect (DSP LIMIT). */
+  renderLoad(c = this.chainState) {
+    const box = document.getElementById('dsp-load'); if (!box || !c) return;
+    const pct = Math.round(estimate(c.types) / BUDGET * 100);
+    box.hidden = false; box.style.setProperty('--load', `${Math.min(100, pct)}%`);
+    box.dataset.level = pct >= 95 ? 'full' : pct >= 80 ? 'high' : 'ok';
+    box.querySelector('.dsptext').textContent = `DSP ${pct}%`;
+  }
+  /** Why effect t cannot go into block s (null: it fits), as the pedal would refuse it. */
+  noRoom(s, t) {
+    const c = this.chainState; if (!c || t === EMPTY || fits(withType(c.types, s, t))) return null;
+    const nams = withType(c.types, s, t).filter(x => x === NAM).length;
+    return nams >= 2 ? 'Does not fit with two NAM blocks: they take one light effect (GATE, BOOST, TREM or SQUASH). For a delay or a reverb, use one NAM.'
+      : 'Does not fit: together these effects would overload the audio processor. Replace a heavy effect first.';
   }
   /** Terror dual AMP (engine/stereo.h): the pair is a NAM block with STEREO ON right after another amp block, or two
    * native amp heads in a row (they have no STEREO); empty blocks between do not count. A NAM before a head stays in
@@ -276,8 +294,8 @@ export class LiveView {
           : 'The first amp plays on the left, the second on the right: put an IR on each output (two cabinets at once do not fit the pedal).'
         : after.length ? `After the two NAM, ${after.join(', ')} folds the sound to mono: leave only delay, reverb and modulation after them.`
         : this.outMode === 0 ? 'The pedal output is MONO, so the two NAM are blended. For left and right, set SETTINGS → OUTPUT MODE → STEREO on the pedal.'
-        : 'The first NAM plays on the left, the second on the right.';
-    }
+        : 'The first NAM plays on the left, the second on the right. Room for one light effect: GATE, BOOST, TREM or SQUASH.';
+    } else note = 'One amp and effects in series. PING PONG DELAY spreads the sound left and right.';
     const n = box.querySelector('#chain-mode-note'); if (n) n.textContent = note;
   }
   /** Standard: the pair's second NAM gets STEREO OFF (every block in series again). Two NAM (L/R): from what the chain
@@ -300,6 +318,9 @@ export class LiveView {
         : need === 2 ? 'Two NAM (L/R) needs two free blocks: remove two effects first.' : 'Two NAM (L/R) needs a free block for the second NAM: remove an effect first.');
       return;
     }
+    // The chain it would become must fit (two NAM take one light effect besides them): say so instead of trying.
+    { const t = [...c.types], free = empties.slice(0, need); free.forEach((s, i) => { t[s] = heads ? (i || nams.length ? 47 : 45) : NAM; });
+      if (!fits(t)) { this.ui.refused(heads ? 'Two amps need room: remove a heavy effect first.' : 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.'); return; } }
     this.outMode = undefined;                          // read the pedal's OUTPUT MODE again
     await this.act(async () => {
       // After a block changes, the pedal fades and commits the new chain for a moment and refuses the next
@@ -328,6 +349,7 @@ export class LiveView {
     if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) return;
     if (this.selected !== s) await this.select(s);
     if (this.chainState.types[s] === t) return;
+    const why = this.noRoom(s, t); if (why) { this.ui.refused(why); return; }
     this.fxResults.setAttribute('aria-busy', 'true');
     try { await this.act(() => this.live.setType(s, t), 'effect', true); } finally { this.fxResults.removeAttribute('aria-busy'); }
   }
@@ -384,7 +406,9 @@ export class LiveView {
       b.append(art,info,el('span','fx-add',t===current?'✓':'+'));
       b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}`);
       b.title=t===current?'Loaded in the selected block':'Click to load into the selected block, or drag onto any block';
-      b.onclick=()=>{if(t!==current&&this.selected===s){this.closeLibrary();this.loadInto(s,t);}};
+      const why=t===current?null:this.noRoom(s,t);
+      if(why){b.classList.add('nofit');b.setAttribute('aria-disabled','true');b.title=why;b.lastChild.textContent='⊘';b.setAttribute('aria-label',`${e.name}: ${why}`);}
+      b.onclick=()=>{if(why){this.ui.refused(why);return;}if(t!==current&&this.selected===s){this.closeLibrary();this.loadInto(s,t);}};
       this.fxResults.append(b);
     }
     if(!ids.length)this.fxResults.append(el('p','fx-no-results','No matching effects. Try another search or category.'));

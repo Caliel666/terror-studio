@@ -30,6 +30,13 @@
 #define FROST_LOAD_BASE_CYCLES 20000u
 #define FROST_LOAD_BUDGET_DEFAULT 250000u   /* ~90% of the block deadline */
 #define FROST_LOAD_STEREO_CYCLES 2100u      /* the stereo output stage (PING note below) */
+/* Terror: two or more NAM blocks (measured 2026-11-29 on the pedal, cadeia-dupla build, NAM | NAM STEREO). The
+ * pair costs what two NAM blocks cost (175k on the slot meter), but its blocks peak well above their average, and a
+ * command to the DSP (the CHAIN screen's DSP meter, the website) adds ~50k to the block it runs in. Two NAM alone:
+ * peak 217k, 261k with a command. With GATE + MONO DELAY (estimate 230.8k): average 209k, peak 242-259k, 288-295k
+ * with a command, 108-114 late blocks, and the overload guard switched both NAM blocks off. With this margin two
+ * NAM blocks take one light effect of up to 12.2k (GATE, BOOST, TREM, SQUASH) and refuse a delay or a reverb. */
+#define FROST_LOAD_NAM_PAIR_CYCLES 38300u
 #ifndef FROST_LOAD_BUDGET_CYCLES
 #define FROST_LOAD_BUDGET_CYCLES FROST_LOAD_BUDGET_DEFAULT
 #endif
@@ -71,15 +78,16 @@ static const uint32_t frost_load_rv6_mode[5] FROST_XDATA={61400,63500,81600,9700
 uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes);
 FROST_XCODE uint32_t frost_load_estimate_modes(const unsigned *types,const unsigned *modes)
 {
-    unsigned i,amps=0;uint32_t sum=FROST_LOAD_BASE_CYCLES;
+    unsigned i,amps=0,nams=0;uint32_t sum=FROST_LOAD_BASE_CYCLES;
     for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS){
         sum+=types[i]==FROST_RV6 && modes && modes[i]<5u?frost_load_rv6_mode[modes[i]]:frost_load_cost[types[i]];
-        amps+=frost_type_is_pair_amp(types[i]);
+        amps+=frost_type_is_pair_amp(types[i]);nams+=types[i]==FROST_FCM;
     }
     /* Terror dual AMP (engine/stereo.h): with two amp blocks (NAM or native
      * heads) the pair may play, whatever their STEREO setting now (an edit is not
      * re-checked): count the pair's mixing and the stereo output stage. */
     if(amps>=2u)sum+=FROST_LOAD_STEREO_CYCLES;
+    if(nams>=2u)sum+=FROST_LOAD_NAM_PAIR_CYCLES;
     return sum;
 }
 static inline uint32_t frost_load_estimate(const unsigned *types){return frost_load_estimate_modes(types,0);}
