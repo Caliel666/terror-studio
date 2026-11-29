@@ -130,9 +130,18 @@ export class LiveView {
     const strip = this.strip, row = strip.parentElement, blocks = [...strip.children];
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     const ends = [...row.querySelectorAll('.chainend')].reduce((w, e) => w + e.getBoundingClientRect().width, 0);
-    const W = row.clientWidth - ends - 64, H = row.clientHeight, gap = 0.16;
+    // Room left for the pedals: the row's padding and the two gaps beside the ends (rig.css), plus 6px for rounding.
+    // A fixed 64px fell 4px short of those 68px, so on 1366px screens the output end stood 2px past the row.
+    const st = typeof getComputedStyle === 'function' ? getComputedStyle(row) : null;
+    const side = st ? (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0) + 2 * (parseFloat(st.columnGap) || 0) + 6 : 64;
+    const W = row.clientWidth - ends - side, H = row.clientHeight, gap = 0.16;
     const units = blocks.reduce((t, b) => { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; return t + a * h; }, 0) + gap * (blocks.length - 1);
-    const U = Math.max(48, Math.min(H * 0.66, W / units));
+    // Never taller than the row minus its padding, where the tags above and the names below sit: on a short row
+    // (1024x768) the tallest block overflowed it and the tags were cut off at the top. A narrow screen keeps pedals
+    // wide enough for their tags (rig.css: the chain scrolls sideways there).
+    const padY = st ? (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0) : 72;
+    const tallest = Math.max(...blocks.map(b => (GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal)[1]));
+    const U = Math.max(innerWidth <= 900 ? 84 : 48, Math.min(H * 0.66, (H - padY) / tallest, W / units));
     strip.style.setProperty('--gap', `${Math.round(gap * U)}px`);
     for (const b of blocks) { const [a, h] = GEAR_SHAPE[b.dataset.kind] || GEAR_SHAPE.pedal; b.style.width = `${Math.round(a * h * U)}px`; b.style.height = `${Math.round(h * U)}px`; }
   }
