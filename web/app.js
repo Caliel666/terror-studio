@@ -9,6 +9,9 @@ import { SetlistView } from './setlist_view.js?v=1.9.1';
 import { simulatedPedal } from './sim.js?v=1.9.1';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.9.1';
 import { startI18n, keepName } from './i18n.js?v=1.9.1';
+import { startSkins } from './skin.js?v=1.9.1';
+import { ControllerView } from './controller_view.js?v=1.9.1';
+import { LooperView } from './looper_view.js?v=1.9.1';
 import { detectFrost } from './onboarding.js?v=1.9.1';
 
 export const VERSION = '1.9.1';
@@ -23,10 +26,12 @@ const state = {
 };
 $('version').textContent = VERSION;
 startI18n();
+startSkins();
 
 // ---------- feedback: status, toasts, banner, dialog ----------
 function status(kind, text) { $('status').dataset.kind = kind; $('status-text').textContent = text; }
 function showStatus() {
+  dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
   if (state.mode === 'frost') return status('ok', 'Connected · Frost');
@@ -91,7 +96,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
@@ -140,6 +145,28 @@ const setlists = new SetlistView($('setlist-editor'), {
   confirm: (title, text, ok, opts) => ask(title, text, ok, opts), exclusive, error: message => notice(message), saved: () => toast('Songs and setlist saved. On the pedal: GLOBAL SETTINGS → DISPLAY → HOME SCREEN → SETLIST.', 'ok'),
   removed: () => toast('Setlist removed from the pedal.', 'ok'),
   download: (text, name) => save(new TextEncoder().encode(text), name),
+});
+// The looper and the footswitch controller work together: B+C on the controller switch the looper's Loop mode.
+let controller = null;
+const looper = new LooperView($('looper'), {
+  midiOut: () => controller?.gp5() || null,
+  toast: (text, kind) => toast(text, kind),
+  findController: async () => { await controller?.find(); looper.render(); },
+  controllerReady: () => !!controller?.records,
+});
+controller = new ControllerView($('controller'), {
+  loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw) },
+  presets: () => state.presets,
+  chain: () => live.chainState,
+  gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,
+  toast: (text, kind) => toast(text, kind),
+  // The GP-5 footswitch light, as GLOBAL SETTINGS -> DISPLAY stores it (bytes 24/25 of glb-0: choice + 1, 0 = default).
+  ledColours: async () => {
+    if (state.mode !== 'frost' || !state.store) return null;
+    let group = null;
+    const ok = await exclusive('Reading the footswitch light', async () => { group = await state.store.readGroup('glb', 0); }, async () => {});
+    return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
+  },
 });
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
