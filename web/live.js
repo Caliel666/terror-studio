@@ -5,6 +5,7 @@
 import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.9.1';
 import { keepName } from './i18n.js?v=1.9.1';
 const EMPTY = 255, NAM = 33, STEREO = 6;   // STEREO: the NAM block's dual AMP switch (engine/stereo.h)
+const HEADS = new Set([45, 46, 47, 48, 49, 50, 51, 61]);   // native amp heads: two in a row play as a pair
 let catalog = null;
 export async function loadCatalog() {
   if (!catalog) catalog = await (await fetch('effects.json', { cache: 'no-cache' })).json();
@@ -120,6 +121,7 @@ export class LiveView {
     this.modeBox = document.getElementById('chain-mode');
     on('chain-standard', () => this.chainMode(false));
     on('chain-dual', () => this.chainMode(true));
+    on('chain-heads', () => this.chainMode('heads'));
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
   }
@@ -228,14 +230,17 @@ export class LiveView {
     await this.renderInspector();
     await this.updateChainMode(c);
   }
-  /** Terror dual AMP (engine/stereo.h): the pair is a NAM block with STEREO ON right after another NAM block (empty
-   * blocks between do not count). Returns the two slots { a, b } or null. */
+  /** Terror dual AMP (engine/stereo.h): the pair is a NAM block with STEREO ON right after another amp block, or two
+   * native amp heads in a row (they have no STEREO); empty blocks between do not count. A NAM before a head stays in
+   * series (it may be a drive capture). Returns the two slots { a, b, heads } or null. */
   async dualPair(c) {
     const blocks = c.order.filter(s => c.types[s] !== EMPTY);
     for (let i = 1; i < blocks.length; i++) {
-      if (c.types[blocks[i]] !== NAM || c.types[blocks[i - 1]] !== NAM) continue;
+      const t = c.types[blocks[i]], u = c.types[blocks[i - 1]];
+      if (HEADS.has(t) && HEADS.has(u)) return { a: blocks[i - 1], b: blocks[i], heads: true };
+      if (t !== NAM || (u !== NAM && !HEADS.has(u))) continue;
       const d = await this.live?.slot(blocks[i]);
-      if (d && d.values[STEREO] === 1) return { a: blocks[i - 1], b: blocks[i] };
+      if (d && d.values[STEREO] === 1) return { a: blocks[i - 1], b: blocks[i], heads: false };
     }
     return null;
   }
@@ -244,10 +249,11 @@ export class LiveView {
     const box = this.modeBox;
     if (!box || !c) return;
     box.hidden = catalog?.effects[NAM]?.params?.[STEREO]?.name !== 'STEREO';
-    const pair = c.types.includes(NAM) ? await this.dualPair(c) : null;
+    const pair = c.types.some(t => t === NAM || HEADS.has(t)) ? await this.dualPair(c) : null;
     this.pair = pair;
     box.querySelector('#chain-standard').setAttribute('aria-pressed', String(!pair));
-    box.querySelector('#chain-dual').setAttribute('aria-pressed', String(!!pair));
+    box.querySelector('#chain-dual').setAttribute('aria-pressed', String(!!pair && !pair.heads));
+    box.querySelector('#chain-heads')?.setAttribute('aria-pressed', String(!!pair?.heads));
     for (const b of box.querySelectorAll('button')) b.disabled = !c.editable;
     let note = '';
     if (pair) {
@@ -255,7 +261,11 @@ export class LiveView {
       const after = c.order.slice(c.order.indexOf(pair.b) + 1).filter(t => c.types[t] !== EMPTY)
         .map(t => catalog.effects[c.types[t]]).filter(e => e && ![2, 3, 4].includes(e.category)).map(e => e.name);
       if (this.outMode === undefined) this.outMode = await this.ui.outMode?.() ?? null;
-      note = after.length ? `After the two NAM, ${after.join(', ')} folds the sound to mono: leave only delay, reverb and modulation after them.`
+      note = pair.heads
+        ? after.length ? `After the two amps, ${after.join(', ')} folds the sound to mono: leave only delay, reverb and modulation after them.`
+          : this.outMode === 0 ? 'The pedal output is MONO, so the two amps are blended. For left and right, set SETTINGS → OUTPUT MODE → STEREO on the pedal.'
+          : 'The first amp plays on the left, the second on the right: put an IR on each output (two cabinets at once do not fit the pedal).'
+        : after.length ? `After the two NAM, ${after.join(', ')} folds the sound to mono: leave only delay, reverb and modulation after them.`
         : this.outMode === 0 ? 'The pedal output is MONO, so the two NAM are blended. For left and right, set SETTINGS → OUTPUT MODE → STEREO on the pedal.'
         : 'The first NAM plays on the left, the second on the right.';
     }
@@ -267,14 +277,18 @@ export class LiveView {
     const c = this.chainState;
     if (!c?.editable || this.busy || this.paused || this.pending.size) return;
     if (!dual) {
+      if (this.pair?.heads) { this.ui.refused('Two amp heads in a row always play as a pair: to play them in series, put another block between them.'); return; }
       if (this.pair) { this.selected = this.pair.b; await this.act(() => this.live.setParam(this.pair.b, STEREO, 0), 'value', true); }
       return;
     }
     if (this.pair) return;
-    const nams = c.order.filter(s => c.types[s] === NAM), empties = c.order.filter(s => c.types[s] === EMPTY);
+    // Two amps (L/R): native heads, no STEREO to set; a missing one comes as US DELUXE CLEAN or BRIT CHIME 30.
+    const heads = dual === 'heads', kind = heads ? t => HEADS.has(t) : t => t === NAM;
+    const nams = c.order.filter(s => kind(c.types[s])), empties = c.order.filter(s => c.types[s] === EMPTY);
     const need = Math.max(0, 2 - nams.length);
     if (empties.length < need) {
-      this.ui.refused(need === 2 ? 'Two NAM (L/R) needs two free blocks: remove two effects first.' : 'Two NAM (L/R) needs a free block for the second NAM: remove an effect first.');
+      this.ui.refused(heads ? (need === 2 ? 'Two amps (L/R) needs two free blocks: remove two effects first.' : 'Two amps (L/R) needs a free block for the second amp: remove an effect first.')
+        : need === 2 ? 'Two NAM (L/R) needs two free blocks: remove two effects first.' : 'Two NAM (L/R) needs a free block for the second NAM: remove an effect first.');
       return;
     }
     this.outMode = undefined;                          // read the pedal's OUTPUT MODE again
@@ -282,17 +296,18 @@ export class LiveView {
       // After a block changes, the pedal fades and commits the new chain for a moment and refuses the next
       // edit meanwhile: each step is tried again for up to ~3 s.
       const again = async fn => { for (let i = 0; i < 20; i++) { if (await fn()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
-      const add = async s => await again(() => this.live.setType(s, NAM)) && await again(() => this.live.setEnabled(s, true)) ? s : null;
-      let a = nams[0], b = nams[1];
-      if (a == null && (a = await add(empties.shift())) == null) return false;
+      const add = async (s, t) => await again(() => this.live.setType(s, t)) && await again(() => this.live.setEnabled(s, true)) ? s : null;
+      let a = nams[0], b = nams[1], ta = a == null ? 45 : c.types[a];
+      if (a == null && (a = await add(empties.shift(), heads ? ta : NAM)) == null) return false;
       if (nams[0] === a && !c.enabled[a] && !await again(() => this.live.setEnabled(a, true))) return false;   // both play
-      if (b == null && (b = await add(empties.shift())) == null) return false;
+      if (b == null && (b = await add(empties.shift(), heads ? (ta === 47 ? 45 : 47) : NAM)) == null) return false;
+      if (heads && nams[1] === b && !c.enabled[b] && !await again(() => this.live.setEnabled(b, true))) return false;
       const now = (await this.live.chain())?.order || c.order, order = now.filter(s => s !== b);
       order.splice(order.indexOf(a) + 1, 0, b);
       if (order.join() !== now.join() && !await again(() => this.live.setOrder(order))) return false;
       this.selected = b;
-      return again(() => this.live.setParam(b, STEREO, 1));
-    }, 'dual', true);
+      return heads || again(() => this.live.setParam(b, STEREO, 1));
+    }, heads ? 'heads' : 'dual', true);
   }
   clearDrag() {
     this.dragging = null; this.dragEffect = null;
@@ -599,6 +614,7 @@ export class LiveView {
     finally { this.busy = false; }
     if (ok) this.ui.edited();
     else this.ui.refused(what === 'dual' ? 'The pedal did not set up two NAM blocks: the chain may not fit (DSP LIMIT), or this firmware has no STEREO switch on the NAM block.'
+      : what === 'heads' ? 'The pedal did not set up the two amps: the chain may not fit (DSP LIMIT).'
       : what === 'effect' ? 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
       : 'The pedal is busy; try again in a moment.');

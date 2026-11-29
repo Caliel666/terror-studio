@@ -14,6 +14,7 @@ import fcm_bank as B
 import fcm_files as F
 from test_fcm import model,crc_of,words
 FCM,EQ,TS,RV6,PING,EMPTY=33,2,9,19,60,255
+IR,DELUXE,CHIME,SL100=3,45,47,61   # native amp heads: no STEREO, two in a row are a pair
 STEREO=6
 FS=44100
 N=12000
@@ -88,6 +89,32 @@ class PairChain(unittest.TestCase):
         self.close(L[CUT:],R[CUT:],what='right follows the left');self.assertGreater(energy(L[CUT:]),1e-3)
         self.assertEqual(self.c.lib_enable(0,1,1),1);self.assertEqual(self.c.lib_enable(0,0,0),1);L,R=self.run_(x)
         self.close(L[CUT:],R[CUT:],what='left follows the right')
+    def test_two_native_heads_play_left_and_right(self):
+        x=sine();ya=self.mono([DELUXE],{},x);yb=self.mono([CHIME],{},x)
+        self.assertGreater(energy([u-v for u,v in zip(ya[CUT:],yb[CUT:])]),1e-3)              # the two heads really differ
+        self.c.lib_stereo(1);self.chain([DELUXE,CHIME]);L,R=self.run_(x)
+        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertEqual(self.side_state(),(6,1))
+        self.close(L[CUT:],ya[CUT:],what='left = first head');self.close(R[CUT:],yb[CUT:],what='right = second head')
+    def test_two_native_heads_blend_in_mono(self):
+        x=sine();ya=self.mono([DELUXE],{},x);yb=self.mono([SL100],{},x)
+        self.c.lib_stereo(0);self.chain([DELUXE,EMPTY,SL100]);L,R=self.run_(x)
+        self.assertEqual(L,R);self.assertEqual(self.pair_state()[:3],(1,1,2))
+        self.close(L[CUT:],[(u+v)/2 for u,v in zip(ya[CUT:],yb[CUT:])])
+    def test_a_nam_before_a_head_stays_in_series(self):
+        self.c.lib_stereo(1);self.chain([FCM,DELUXE],{0:self.A});L,R=self.run_(sine())       # a drive capture feeding a head
+        self.assertEqual(L,R);self.assertEqual(self.pair_state()[0],0)
+        self.chain([DELUXE,TS,CHIME]);L,R=self.run_(sine())                                 # not side by side
+        self.assertEqual(L,R);self.assertEqual(self.pair_state()[0],0)
+    def test_a_head_then_a_nam_pairs_only_with_stereo_on(self):
+        self.c.lib_stereo(1);self.chain([DELUXE,FCM],{1:{1:9.0}});L,R=self.run_(sine())
+        self.assertEqual(L,R);self.assertEqual(self.pair_state()[0],0)
+        self.chain([DELUXE,FCM],{1:self.Bp});L,R=self.run_(sine())
+        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
+    def test_a_cabinet_after_the_heads_folds_to_mono(self):
+        self.c.lib_stereo(1);self.chain([DELUXE,CHIME,IR]);L,R=self.run_(sine())             # one IR for both: mono
+        self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)
+        self.chain([DELUXE,CHIME,RV6]);L,R=self.run_(sine())
+        self.assertEqual(self.side_state(),(6,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
     def test_ping_plays_mono_beside_a_pair(self):
         x=sine();self.c.lib_stereo(1)
         self.chain([FCM,FCM],{0:self.A,1:self.Bp});L,R=self.run_(x);side=[u-v for u,v in zip(L,R)]

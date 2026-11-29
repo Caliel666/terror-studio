@@ -443,8 +443,9 @@ FROST_COLD void frost_pair_plan(const FrostChain *s,const FrostAmpStage *amp)
         const FrostInstance *x=&s->slots[s->order[p]];
         if(x->type==FROST_EMPTY)continue;
         if(b>=FROST_SLOTS){
-            if(x->type==FROST_FCM && prev<FROST_SLOTS && s->slots[s->order[prev]].type==FROST_FCM &&
-               x->target[FROST_PAIR_PARAM]>=0.5f && ((prev<s->pre_count)==(p<s->pre_count) || !(amp && amp->sample))){a=prev;b=p;}
+            unsigned t=prev<FROST_SLOTS?s->slots[s->order[prev]].type:FROST_EMPTY;   /* the block before */
+            if(frost_type_is_pair_amp(t) && (x->type==FROST_FCM?x->target[FROST_PAIR_PARAM]>=0.5f:frost_type_is_head(x->type) && frost_type_is_head(t)) &&
+               ((prev<s->pre_count)==(p<s->pre_count) || !(amp && amp->sample))){a=prev;b=p;}
         }else{
             unsigned c=frost_type_category(x->type);
             if(c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION)ok=0u;

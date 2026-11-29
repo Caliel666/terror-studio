@@ -74,11 +74,11 @@ FROST_XCODE uint32_t frost_load_estimate_modes(const unsigned *types,const unsig
     unsigned i,amps=0;uint32_t sum=FROST_LOAD_BASE_CYCLES;
     for(i=0;i<FROST_SLOTS;++i)if(types[i]<FROST_EFFECTS){
         sum+=types[i]==FROST_RV6 && modes && modes[i]<5u?frost_load_rv6_mode[modes[i]]:frost_load_cost[types[i]];
-        amps+=types[i]==FROST_FCM;
+        amps+=frost_type_is_pair_amp(types[i]);
     }
-    /* Terror dual AMP (engine/stereo.h): with two AMP blocks the pair may play,
-     * whatever their STEREO setting now (an edit is not re-checked): count the
-     * pair's mixing and the stereo output stage. */
+    /* Terror dual AMP (engine/stereo.h): with two amp blocks (NAM or native
+     * heads) the pair may play, whatever their STEREO setting now (an edit is not
+     * re-checked): count the pair's mixing and the stereo output stage. */
     if(amps>=2u)sum+=FROST_LOAD_STEREO_CYCLES;
     return sum;
 }
