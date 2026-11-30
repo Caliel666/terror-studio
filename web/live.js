@@ -2,9 +2,9 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.9.1';
-import { keepName } from './i18n.js?v=1.9.1';
-import { estimate, fits, withType, BUDGET } from './load_budget.js?v=1.9.1';
+import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.10.0';
+import { keepName } from './i18n.js?v=1.10.0';
+import { estimate, fits, withType, BUDGET } from './load_budget.js?v=1.10.0';
 const EMPTY = 255, NAM = 33, STEREO = 6;   // STEREO: the NAM block's dual AMP switch (engine/stereo.h)
 const HEADS = new Set([45, 46, 47, 48, 49, 50, 51, 61]);   // native amp heads: two in a row play as a pair
 let catalog = null;

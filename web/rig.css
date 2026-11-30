@@ -225,6 +225,9 @@
 .ctlstate[data-kind="bad"] { color: var(--bad); }
 .ctlbridge { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
 .ctlbridge input { width: auto; height: auto; }
+.ctlgroups { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.ctlgroup { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
+.ctlgroup select { width: auto; min-width: 0; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
 .ctlgap { flex: 1; }
 .ctlstage { border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); padding: 18px 18px 10px; display: grid; justify-items: center; gap: 8px; }
 .ctlbody { position: relative; width: min(100%, 860px); border-radius: 18px; padding: 22px 22px 24px; background: linear-gradient(180deg, var(--ctl-body1), var(--ctl-body2)); border: 2px solid var(--ctl-edge); box-shadow: 0 18px 30px #0008, inset 0 1px 0 #ffffff22, inset 0 -6px 12px #0006; }
@@ -773,3 +776,12 @@ dialog.t3k.t3k-wide .t3kpane { flex: 1; min-height: 0; overflow: auto; padding-b
 .dspbar i { position: absolute; inset: 0 auto 0 0; width: var(--load, 0%); background: var(--lc); border-radius: 4px; }
 .fx-card.nofit { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .fx-card.nofit .fx-add { color: #ff8a9a; }
+/* "Send a diagnostic" (web/diagnostic.js). */
+.diagdialog { width: min(760px, 94vw); max-height: 90vh; padding: 0; border-radius: 14px; border: 1px solid var(--stroke2); background: var(--surface, #0b1320); color: var(--txt); }
+.diagdialog::backdrop { background: #000a; }
+.diagform { display: grid; gap: 10px; padding: 18px; }
+.diagform h2 { margin: 0; }
+.diagform textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--txt); background: #0007; border: 1px solid var(--stroke2); border-radius: 8px; padding: 8px; }
+.diagtext { margin: 0; max-height: 40vh; overflow: auto; padding: 10px; border-radius: 8px; background: #0009; border: 1px solid var(--rig-line); font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: #c9d6e3; }
+.diagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.diagcode { margin: 0; padding: 10px 12px; border-radius: 8px; background: #3cf0b422; border: 1px solid #3cf0b4; font-weight: 700; }

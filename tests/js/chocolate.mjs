@@ -146,9 +146,67 @@ all = await link.readSwitches();
 assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(rec(2)))), { ...D, id: 'preset', preset: 7 });
 const changed = [...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []);
 assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)), 'a write touches only its own footswitch');
+// All 8 groups (A+B and C+D on the controller change the group). A new Chocolate Plus, read with CubeSuite, has PC 0
+// on every footswitch of groups 2 to 8: a press there loads preset 01 whatever group 1 says. The demo is the same.
+{
+  const groups = await link.readGroups();
+  assert.equal(groups.length, 8); assert.ok(groups.every(g => g.length === 4 && g.every(r => r.length === C.CHOC.RECORD)));
+  assert.deepEqual(C.parseRecord(groups[0][2]), C.parseRecord(rec(2)), 'group 1 is what readSwitches reads');
+  for (const g of groups.slice(1)) for (const r of g) assert.deepEqual(C.parseRecord(r), { mode: C.SINGLE, a: [{ channel: 1, type: 0, d1: 0, d2: 0 }], b: [] });
+  // Each group keeps its own setup: footswitch B loads another preset in every group, and nothing else changes.
+  for (let g = 0; g < 8; g++) await link.write(C.recordAddress(1, g), C.buildRecord(groups[g][1], C.recordOfSetup(C.quickSetup({ ...D, id: 'preset', preset: 10 + g }))));
+  const again = await link.readGroups();
+  again.forEach((g, k) => assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(g[1]))), { ...D, id: 'preset', preset: 10 + k }, `group ${k + 1} plays its own B`));
+  again.forEach((g, k) => [0, 2, 3].forEach(i => assert.deepEqual(g[i], groups[k][i], `group ${k + 1}, footswitch ${i}: untouched`)));
+  assert.equal(C.recordAddress(1, 7), C.CHOC.BASE + (7 * 4 + 1) * C.CHOC.RECORD);
+}
+// The mode (byte 0): the records are played only in Advanced Custom (3). A controller left in Program Change is switched
+// by writing that one byte, as its app does; nothing else in the header changes.
+{
+  const head = await link.readHeader();
+  assert.equal(head.length, C.CHOC.BASE); assert.equal(head[C.CHOC.MODE], C.CHOC.ADVANCED);
+  sim.memory[0] = 0;                                              // Program Change, as a player had it
+  const before = sim.memory.slice();
+  await link.write(C.CHOC.MODE, Uint8Array.of(C.CHOC.ADVANCED));
+  assert.equal((await link.readHeader())[0], C.CHOC.ADVANCED);
+  assert.deepEqual([...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []), [0], 'only the mode byte changed');
+}
 // A long read is asked in pieces no bigger than the editor's own (1009 bytes).
 assert.equal((await link.read(0, 3000)).length, 3000);
 // Nothing answers: a clear error, not a hang.
 const mute = new C.ChocolateLink({ send() {} });
 await assert.rejects(mute.read(0, 10), /did not answer/);
+
+// B+C while the looper runs (PairGate): the looper switches to Loop mode and the GP-5 gets neither press, nor their
+// definitions, nor their releases. A press on its own still reaches the GP-5 unchanged, 0.1 s later.
+{
+  let t = 0, timers = [], sent = [], toggles = 0;
+  const gate = new C.PairGate({ send: m => sent.push(m), toggle: () => toggles++, now: () => t,
+    later: (f, ms) => { const x = { at: t + ms, f }; timers.push(x); return x; }, cancel: x => { timers = timers.filter(y => y !== x); } });
+  const run = ms => { t += ms; for (const x of timers.filter(y => y.at <= t)) { timers = timers.filter(y => y !== x); x.f(); } };
+  const cc = (n, v) => [0xbf, n, v];
+  const press = (n, join = true) => [...Array.from({ length: 12 }, (_, i) => cc(16 + i, i)), cc(33, 86), cc(join ? 38 : 28, n)];
+  const feed = (list, o) => list.forEach(m => gate.feed(m, o));
+  // Together, within 0.1 s: toggled once, nothing to the GP-5, releases swallowed.
+  feed(press(1)); run(40); feed(press(2)); feed([cc(29, 1), cc(29, 2)]); run(500);
+  assert.equal(toggles, 1); assert.deepEqual(sent, [], 'B+C reach only the looper');
+  // B alone: held back for the pair window, then passed on unchanged with its definition and release.
+  feed(press(1)); assert.deepEqual(sent, [], 'held while C may still join'); run(100);
+  assert.deepEqual(sent, press(1), 'B alone goes to the GP-5 as it was sent');
+  feed([cc(29, 1)]); assert.deepEqual(sent.at(-1), cc(29, 1)); assert.equal(toggles, 1);
+  // Released before the window ends: the press goes first, then its release.
+  sent = []; feed(press(2)); run(30); feed([cc(29, 2)]);
+  assert.deepEqual(sent, [...press(2), cc(29, 2)]); run(200); assert.equal(sent.length, 15);
+  // Too far apart (over 0.1 s): two separate presses, no toggle.
+  sent = []; feed(press(1)); run(150); feed(press(2)); run(150);
+  assert.equal(toggles, 1); assert.deepEqual(sent, [...press(1), ...press(2)]);
+  // A and D are never held.
+  sent = []; feed(press(0, false)); assert.deepEqual(sent, press(0, false)); sent = []; feed(press(3, false)); assert.deepEqual(sent, press(3, false));
+  // Looper not running: B+C go to the GP-5 as they came (its own pair action runs there).
+  sent = []; feed([...press(1), ...press(2)], { pairs: false }); assert.equal(toggles, 1); assert.deepEqual(sent, [...press(1), ...press(2)]);
+  // Loop mode: nothing reaches the GP-5, and a swallowed release is forgotten there too.
+  sent = []; feed(press(1)); run(20); feed(press(2)); assert.equal(toggles, 2);
+  feed([cc(29, 1), cc(29, 2), ...press(0, false)], { forward: false }); assert.deepEqual(sent, []);
+  feed([cc(29, 1)], { pairs: false }); assert.deepEqual(sent, [cc(29, 1)], 'a later release of B is not swallowed');
+}
 console.log('Chocolate Plus protocol, records and round trip checks passed');

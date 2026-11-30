@@ -1,7 +1,7 @@
 // First visit: a welcome that says what Terror Studio, Frost and OpenGP5 are, and a guided tour (tour.js) that walks
 // through every page of the site, opening each one, down to how to install and update the firmware. The tour opens
 // again from Tutorial in the menu. Nothing here touches the pedal.
-import { Tour } from './tour.js?v=1.9.1';
+import { Tour } from './tour.js?v=1.10.0';
 
 const SEEN = 'terror.welcome';
 const $ = s => document.querySelector(s);

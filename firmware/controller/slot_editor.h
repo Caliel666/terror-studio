@@ -108,6 +108,7 @@ static void ctl_sync(void)
 static unsigned editor_transport_status;
 static unsigned midi_volume=127;
 static void midi_init(void);
+static void midi_boot(void);
 static unsigned home_view(void){return globals.home==HOME_SETLIST?SETLIST_HOME:globals.home==HOME_PRESET?PRESET_HOME:globals.home==HOME_STOMP?STOMP:CHAIN;}
 static int is_home_view(unsigned v){return v==CHAIN || v==PRESET_HOME || v==STOMP || v==SETLIST_HOME;}
 static unsigned preset_choice,preset_action;
@@ -609,7 +610,7 @@ static void render(void)
 }
 void fw_init(void)
 {
-    midi_init();
+    midi_boot();
 #ifdef FROST_FACTORY_PRESETS
     factory_error=factory_checked=0;
 #endif
@@ -951,6 +952,25 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
             else store_save_label[0]=0;
         }
         return 3;
+    }
+    /* 7E 22 i [w] reads the MIDI log (midi_control.h) from entry i (0 = oldest kept), up to 8 entries; w = 1:
+     * the copy kept when the website connected (what came before it). -> 7E 22 1 total(u32) clock(u32) kept first n w
+     * sysex(u32) copied_at(u32, ms; 0 = no copy yet), then n x (ms u32, packet 4). Read-only. */
+    if((bytes==3u || bytes==4u) && request[0]==0x7e && request[1]==0x22 && max>=23u){
+        unsigned w=bytes==4u && request[3]==1u,first=request[2],n,k,o=23;
+        uint32_t total=w?midi_before_total:midi_log_total,oldest;
+        const FrostMidiLog *log=w?midi_before:midi_log;
+        unsigned kept=w?midi_before_kept:total<FROST_MIDI_LOG?(unsigned)total:FROST_MIDI_LOG;
+        oldest=total-kept;
+        n=first<kept?kept-first:0u;if(n>8u)n=8u;if(o+8u*n>max)n=(max-o)/8u;
+        reply[0]=0x7e;reply[1]=0x22;reply[2]=1;
+        for(k=0;k<4u;++k){reply[3+k]=(uint8_t)(total>>(8u*k));reply[7+k]=(uint8_t)(midi_log_clock>>(8u*k));
+            reply[15+k]=(uint8_t)(midi_log_sysex>>(8u*k));reply[19+k]=(uint8_t)(midi_before_at>>(8u*k));}
+        reply[11]=(uint8_t)kept;reply[12]=(uint8_t)first;reply[13]=(uint8_t)n;reply[14]=(uint8_t)w;
+        for(k=0;k<n;++k){const FrostMidiLog *e=&log[(oldest+first+k)%FROST_MIDI_LOG];unsigned b;
+            for(b=0;b<4u;++b)reply[o+b]=(uint8_t)(e->ms>>(8u*b));
+            for(b=0;b<4u;++b)reply[o+4u+b]=e->p[b];o+=8u;}
+        return o;
     }
     {unsigned n=live_host(request,bytes,reply,max);if(n)return n;}   /* 7E 14..18: live editing (website) */
 #ifdef FROST_IR_LINK

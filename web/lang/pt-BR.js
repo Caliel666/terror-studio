@@ -14,6 +14,33 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Switch the controller to Advanced Custom?": "Mudar o controlador para Advanced Custom?",
+    "The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.": "O controlador está em outro modo dele (como Program Change), em que os botões ignoram o que esta página grava. O Gravar pode mudar para Advanced Custom, como o app do próprio controlador faz, depois de gravar as configurações. Só essa opção muda.",
+    "Switch and write": "Mudar e gravar",
+    "Group": "Grupo",
+    "Copy to every group": "Copiar para todos os grupos",
+    "A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set.": "A+B e C+D no controlador mudam o grupo dele (1 a 8). Cada grupo guarda a própria configuração: escolha aqui o que vai configurar.",
+    "Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.": "Põe a configuração do grupo mostrado nos 8 grupos. Nada é gravado antes de Gravar no controlador.",
+    "The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.": "O controlador não está no modo Advanced Custom (pode estar em Program Change ou Custom Control): nesses modos ele ignora o que esta página grava. Clique em Gravar para mudar para Advanced Custom e pôr esta configuração nele.",
+    // "Send a diagnostic" (web/diagnostic.js)
+    "Send a diagnostic": "Enviar diagnóstico",
+    "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing is sent until you choose Send.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada é enviado antes de você clicar em Enviar.",
+    "What happened": "O que aconteceu",
+    "e.g. with the Chocolate on H, every press goes back to preset 01": "ex.: com o Chocolate no H, toda pisada volta para o preset 01",
+    "Read the pedal again": "Ler o pedal de novo",
+    "Send": "Enviar",
+    "Copy": "Copiar",
+    "Copied.": "Copiado.",
+    "Could not copy: select the text and copy it.": "Não deu para copiar: selecione o texto e copie.",
+    "Reading the pedal…": "Lendo o pedal…",
+    "No pedal connected: only the website part goes.": "Nenhum pedal conectado: vai só a parte do site.",
+    "The diagnostic server is not set up on this copy of the site.": "O servidor de diagnóstico não está configurado nesta cópia do site.",
+    "Too many diagnostics from this connection today. Try again tomorrow.": "Muitos diagnósticos desta conexão hoje. Tente de novo amanhã.",
+    "The diagnostic could not be sent. Check the internet connection and try again.": "Não deu para enviar o diagnóstico. Confira a internet e tente de novo.",
+    "Something not working?": "Algo não funciona?",
+    "Send a diagnostic: the website reads what it can from the pedal (firmware, preset, chain and the last MIDI messages it received, also from a controller on its USB HOST port), the controller's setup and the page's errors, shows it to you, and sends it only when you choose Send. You get a code to pass on with your message. No personal data beyond your browser version is sent.": "Envie um diagnóstico: o site lê o que consegue do pedal (firmware, preset, cadeia e as últimas mensagens MIDI que ele recebeu, também de um controlador na porta USB HOST), a configuração do controlador e os erros da página, mostra tudo para você e só envia quando você clicar em Enviar. Você recebe um código para mandar junto com a sua mensagem. Não vai nenhum dado pessoal além da versão do seu navegador.",
+    "Something not working with the controller?": "Algo não funciona com o controlador?",
+    "and pass the code it gives you on.": "e mande o código que ele der.",
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
     'Terror Studio for GP-5': 'Terror Studio para GP-5',
@@ -316,6 +343,7 @@ export default {
     'Training audio should be at least 20 seconds long.': 'O áudio de treino precisa ter pelo menos 20 segundos.',
     'Using your own training audio. The official NAM input.wav is recommended.': 'Usando o seu próprio áudio de treino. O input.wav oficial do NAM é o recomendado.',
     'Training audio set: conversions now use input.wav.': 'Áudio de treino definido: agora as conversões usam o input.wav.',
+    "Choose input.wav first: the conversion starts as soon as it is chosen. Without it, choose Convert to use the built-in test audio.": "Escolha o input.wav primeiro: a conversão começa assim que ele for escolhido. Sem ele, clique em Converter para usar o áudio de teste embutido.",
     'Conversion cancelled.': 'Conversão cancelada.',
     'No matching cabinets.': 'Nenhum gabinete encontrado.',
     'No cabinets yet. Choose Add cabinet to import one.': 'Nenhum gabinete ainda. Use Adicionar gabinete para importar um.',
@@ -1071,9 +1099,12 @@ export default {
   },
 
   patterns: {
+    "{} MIDI messages from the pedal.": "{0} mensagens MIDI do pedal.",
+    "Sent. Your code: {}. Pass it on with your message in the group.": "Enviado. Seu código: {0}. Mande junto com a sua mensagem no grupo.",
     // TONE3000
     'Check the internet connection and try again (error {}).': 'Confira a internet e tente de novo (erro {0}).',
     '"{}" came from TONE3000. Converting it for the GP-5…': '"{0}" veio do TONE3000. Convertendo para a GP-5…',
+    "\"{}\" came from TONE3000. Choose input.wav to convert it, or Convert to use the built-in test audio.": "\"{0}\" veio do TONE3000. Escolha o input.wav para converter, ou clique em Converter para usar o áudio de teste embutido.",
     '"{}" came from TONE3000. Ready to write to the pedal.': '"{0}" veio do TONE3000. Pronto para gravar no pedal.',
     '{} · Missing preset': '{0} · Preset ausente',
     // Community
@@ -1094,6 +1125,13 @@ export default {
     '"{}" is on track 1. Record your part on another track, then share it from the Audio tab.': '"{0}" está na faixa 1. Grave a sua parte em outra faixa e depois compartilhe pela aba Áudio.',
     'Start the audio to open "{}" by {}': 'Ligue o áudio para abrir "{0}", de {1}',
     'Recording over "{}" by {}': 'Gravando por cima de "{0}", de {1}',
+    "Group {}": "Grupo {0}",
+    "Group {} · not written": "Grupo {0} · não gravado",
+    "Group {} · PC 0 on every footswitch": "Grupo {0} · PC 0 em todos os botões",
+    "The setup of group {} is now in every group. Choose Write to controller to keep it.": "A configuração do grupo {0} agora está em todos os grupos. Clique em Gravar no controlador para guardar.",
+    "Footswitch {} sent {text} (group {}), passed to the GP-5": "Botão {0} mandou {1} (grupo {2}), repassado para a GP-5",
+    "Footswitch {} sent {text} (group {})": "Botão {0} mandou {1} (grupo {2})",
+    // Looper page (looper_view.js, looper_engine.js)
     'Section {}': 'Seção {0}',
     '{} layer · ×{}': '{0} camada · ×{1}',
     '{} layers · ×{}': '{0} camadas · ×{1}',

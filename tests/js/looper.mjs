@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
-const { LoopEngine, LoopController, FootGestures, FOOT_MAP } = await import(new URL(`looper_engine.js?v=${version}`, root));
+const { LoopEngine, LoopController, FootGestures, FOOT_MAP, footMapNow } = await import(new URL(`looper_engine.js?v=${version}`, root));
 
 const RATE = 1000, IN = 10, OUT = 7, BLOCK = 10;
 const sig = p => ((p * 37) % 997) / 1000 + 0.001;          // a different value for every played instant
@@ -84,6 +84,16 @@ c.press(1); step(2100); c.release(1); assert.equal(e.tracks[0].layers.length, 2,
 c.press(0); step(2100); c.release(0);                       // A held on a stopped track: clear it
 assert.equal(e.trackState(0), 'empty'); assert.equal(e.len, 0, 'nothing left: the next loop sets a new length');
 assert.equal(FOOT_MAP.length, 4);
+// The controller drawn on the Looper page: FOOT_MAP's words, with the gestures that depend on the moment said for now.
+{
+  const empty = footMapNow(null);
+  assert.deepEqual(empty.map(r => r.length), [3, 3, 3, 3]);
+  assert.deepEqual([empty[0][0], empty[0][2], empty[1][1], empty[3][0], empty[3][1]], ['Record', 'Clear the track', 'Play all', 'Tap tempo', 'Tap tempo']);
+  for (const [r, c] of [[0, 1], [1, 0], [1, 2], [2, 0], [2, 1], [2, 2], [3, 2]]) assert.equal(empty[r][c], FOOT_MAP[r][c], `${r},${c} comes from FOOT_MAP`);
+  const playing = footMapNow({ sel: 1, len: 88200, tracks: [{ state: 'play' }, { state: 'play', muted: true }] });
+  assert.deepEqual([playing[0][0], playing[0][2], playing[1][1], playing[3][0], playing[3][1]], ['Overdub', 'Undo', 'Stop all', 'Unmute the track', 'Next section']);
+  assert.notEqual(FOOT_MAP[0][0], 'Overdub', 'FOOT_MAP itself is not changed');
+}
 
 // Count-in: at 120 bpm (500 frames a beat here) and one bar of 4/4, a press at 100 clicks at 100, 600, 1100 and 1600
 // (heard OUT frames later, on the beat) and the recording starts on the next downbeat: 100 + OUT + 2000.

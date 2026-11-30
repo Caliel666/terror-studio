@@ -985,6 +985,15 @@ label {
 .trainstate.ok {
   color: var(--ok);
 }
+.trainbox.ask {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn) inset;
+}
+.trainask {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--warn);
+}
 .trainbtns {
   display: flex;
   gap: 8px;

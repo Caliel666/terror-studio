@@ -1,24 +1,25 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.9.1';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.9.1';
-import { convertIr, readWav, irWav } from './ir.js?v=1.9.1';
-import { LiveView, loadCatalog } from './live.js?v=1.9.1';
-import { initFirmware, isBusy } from './firmware.js?v=1.9.1';
-import { SetlistView } from './setlist_view.js?v=1.9.1';
-import { simulatedPedal } from './sim.js?v=1.9.1';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.9.1';
-import { startI18n, keepName } from './i18n.js?v=1.9.1';
-import { startSkins } from './skin.js?v=1.9.1';
-import { ControllerView } from './controller_view.js?v=1.9.1';
-import { LooperView } from './looper_view.js?v=1.9.1';
-import { CommunityView } from './community_view.js?v=1.9.1';
-import { startWelcome } from './welcome.js?v=1.9.1';
-import { Tone3000View } from './tone3000_view.js?v=1.9.1';
-import { clientId as tone3000Key } from './tone3000.js?v=1.9.1';
-import { detectFrost } from './onboarding.js?v=1.9.1';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.10.0';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.10.0';
+import { convertIr, readWav, irWav } from './ir.js?v=1.10.0';
+import { LiveView, loadCatalog } from './live.js?v=1.10.0';
+import { initFirmware, isBusy } from './firmware.js?v=1.10.0';
+import { SetlistView } from './setlist_view.js?v=1.10.0';
+import { simulatedPedal } from './sim.js?v=1.10.0';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.10.0';
+import { startI18n, keepName } from './i18n.js?v=1.10.0';
+import { startSkins } from './skin.js?v=1.10.0';
+import { ControllerView } from './controller_view.js?v=1.10.0';
+import { LooperView } from './looper_view.js?v=1.10.0';
+import { CommunityView } from './community_view.js?v=1.10.0';
+import { startWelcome } from './welcome.js?v=1.10.0';
+import { Tone3000View } from './tone3000_view.js?v=1.10.0';
+import { clientId as tone3000Key } from './tone3000.js?v=1.10.0';
+import { detectFrost } from './onboarding.js?v=1.10.0';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.10.0';
 
-export const VERSION = '1.9.1';
+export const VERSION = '1.10.0';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -29,6 +30,7 @@ const state = {
   record: null, nam: null, worker: null, cab: null, dirty: false, train: null,
 };
 $('version').textContent = VERSION;
+startDiagnostics();
 startI18n();
 startSkins();
 
@@ -171,11 +173,12 @@ const looper = new LooperView($('looper'), {
   share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
 });
 controller = new ControllerView($('controller'), {
-  loop: { mode: () => looper.mode, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
+  loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
   chain: () => live.chainState,
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,
   toast: (text, kind) => toast(text, kind),
+  ask: (title, text, ok) => ask(title, text, ok),
   // The GP-5 footswitch light, as GLOBAL SETTINGS -> DISPLAY stores it (bytes 24/25 of glb-0: choice + 1, 0 = default).
   ledColours: async () => {
     if (state.mode !== 'frost' || !state.store) return null;
@@ -184,6 +187,13 @@ controller = new ControllerView($('controller'), {
     return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
   },
 });
+// "Send a diagnostic" (About page, Controller page): the pedal, the controller and the looper as the page knows them.
+const diagnosticHooks = {
+  pedal: () => state.mode === 'frost' ? state.pedal : null, mode: () => state.mode,
+  controller: () => controller?.diagnostic?.() ?? null,
+  looper: () => ({ mode: looper.mode, running: looper.running, drums: !!looper.state?.drumMode, audio: !!looper.ctx }),
+};
+for (const id of ['diag-open', 'diag-open-controller']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
 // The Community page: a loop opens in the Looper to be recorded over; a preset, amp model or cabinet goes through the
 // same import as a file chosen on the Presets or NAMs & IRs page.
 community = new CommunityView($('community'), {
@@ -380,15 +390,18 @@ function showCredit(kind) {
   p.replaceChildren(logo, a, document.createTextNode(' · '), who, ...(c.license ? [document.createTextNode(' · '), lic] : []));
 }
 async function takeFromTone3000(kind, file, credit, name) {
+  await trainLoaded;
   pendingCredit[kind] = credit; fromTone3000 = true;
   try { await takeLibraryFile(file); } finally { fromTone3000 = false; }
   const prefix = libraryPrefix(kind);
   $(prefix + '-name').value = name;
   if (kind === 'cabs') { if (cabSource) processCab(); }
   showCredit(kind);
-  if (kind === 'amps' && state.nam && !state.worker) { $('amp-convert').click(); toast(`"${credit.title}" came from TONE3000. Converting it for the GP-5…`, 'ok'); }
+  // Without training audio, wait for it (the first time): converting at once left no moment to choose input.wav.
+  if (kind === 'amps' && state.nam && !state.worker && !state.train) { state.trainFirst = true; renderTrain(); toast(`"${credit.title}" came from TONE3000. Choose input.wav to convert it, or Convert to use the built-in test audio.`); }
+  else if (kind === 'amps' && state.nam && !state.worker) { $('amp-convert').click(); toast(`"${credit.title}" came from TONE3000. Converting it for the GP-5…`, 'ok'); }
   else if (kind === 'cabs' && state.cab) toast(`"${credit.title}" came from TONE3000. Ready to write to the pedal.`, 'ok');
-  $(prefix + '-import').scrollIntoView({ block: 'nearest' });
+  (state.trainFirst ? $('amp-training') : $(prefix + '-import')).scrollIntoView({ block: 'nearest' });
 }
 function uploaded(kind, number, label) {
   if (pendingCredit[kind]) {
@@ -504,6 +517,7 @@ async function takeAmpFile(f) {
   if (!fromTone3000) { delete pendingCredit.amps; showCredit('amps'); }
   if (state.worker) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
   state.record = null; state.nam = null; state.converted = false; $('amp-quality').hidden = true; $('amp-progress').hidden = true;
+  state.trainFirst = false; renderTrain();
   $('amp-dropname').textContent = f.name;
   const info = $('amp-info'); info.hidden = false;
   try {
@@ -525,8 +539,9 @@ dropZone($('amp-drop'), $('amp-file'), takeLibraryFile);
 $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replace(/[^\x20-\x7e]/g, ''); };
 $('amp-convert').onclick = () => {
   if (!state.nam || state.worker) return;
+  if (state.trainFirst) { state.trainFirst = false; renderTrain(); }
   const name = ($('amp-name').value || 'AMP').slice(0, 15), workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.9.1', import.meta.url), { type: 'module' }); state.worker = w;
+  const w = new Worker(new URL('./convert_worker.js?v=1.10.0', import.meta.url), { type: 'module' }); state.worker = w;
   const t0 = performance.now(), prog = (s, v) => { $('amp-progress').hidden = false; $('amp-bar').style.width = `${Math.round(100 * v)}%`; $('amp-stage').textContent = `${s} · ${Math.round((performance.now() - t0) / 1000)} s`; };
   const stop = () => { state.worker = null; w.terminate(); updateButtons(); };
   prog('Starting', 0);
@@ -552,19 +567,44 @@ function renderTrain() {
   s.textContent = t ? `${t.name} · ${Math.round(t.x.length / t.rate)} s at ${t.rate / 1000} kHz` : 'Not chosen · built-in test audio is used';
   s.className = 'trainstate' + (t ? ' ok' : ''); $('train-clear').hidden = !t;
   $('train-pick').firstChild.textContent = t ? 'Change' : 'Choose input.wav';
+  // A capture from TONE3000 waiting for training audio: say so in the box, and convert once it is chosen.
+  const waiting = !!state.trainFirst && !t, box = $('amp-training');
+  box.classList.toggle('ask', waiting);
+  let p = $('train-ask');
+  if (!p && waiting) { p = document.createElement('p'); p.id = 'train-ask'; p.className = 'trainask'; p.textContent = 'Choose input.wav first: the conversion starts as soon as it is chosen. Without it, choose Convert to use the built-in test audio.'; box.querySelector('.traintop').after(p); }
+  if (p) p.hidden = !waiting;
 }
+// The chosen training audio stays in this browser (IndexedDB), so it is asked for only once, not on every visit.
+const TRAIN_DB = 'terror.train', TRAIN_KEY = 'audio';
+const trainDb = () => new Promise((ok, no) => { const r = indexedDB.open(TRAIN_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('train'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function keepTrain(t) {
+  try {
+    const db = await trainDb();
+    await new Promise((ok, no) => { const tx = db.transaction('train', 'readwrite'), s = tx.objectStore('train'); if (t) s.put(t, TRAIN_KEY); else s.delete(TRAIN_KEY); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); });
+    db.close();
+  } catch { /* private window or no room: kept for this visit only */ }
+}
+const trainLoaded = (async () => {
+  try {
+    const db = await trainDb();
+    const t = await new Promise((ok, no) => { const r = db.transaction('train').objectStore('train').get(TRAIN_KEY); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    db.close();
+    if (t?.x?.length && t.rate && !state.train) { state.train = { name: t.name, rate: t.rate, x: t.x }; renderTrain(); }
+  } catch { /* no stored training audio */ }
+})();
 $('train-file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const { rate, x } = readWav(new Uint8Array(await f.arrayBuffer()), 600, 'Training audio');
     if (x.length < rate * 20) throw new Error('Training audio should be at least 20 seconds long.');
-    state.train = { name: f.name, rate, x: Float32Array.from(x) };
+    state.train = { name: f.name, rate, x: Float32Array.from(x) }; keepTrain(state.train);
     if (!/input.*\.wav$/i.test(f.name)) toast('Using your own training audio. The official NAM input.wav is recommended.');
     else toast('Training audio set: conversions now use input.wav.', 'ok');
   } catch (err) { toast(`${f.name}: ${err.message}`, 'bad'); }
   renderTrain();
+  if (state.train && state.trainFirst && state.nam && !state.worker && !state.record) $('amp-convert').click();   // the TONE3000 capture that was waiting
 };
-$('train-clear').onclick = () => { state.train = null; renderTrain(); };
+$('train-clear').onclick = () => { state.train = null; keepTrain(null); renderTrain(); };
 $('amp-cancel').onclick = () => { if (state.worker) { state.worker.terminate(); state.worker = null; $('amp-progress').hidden = true; toast('Conversion cancelled.'); updateButtons(); } };
 $('amp-download').onclick = () => {
   if (!state.record) return; const label = recordLabel(state.record);

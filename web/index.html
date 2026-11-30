@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.9.1">
-<link rel="stylesheet" href="rig.css?v=1.9.1">
+<link rel="stylesheet" href="style.css?v=1.10.0">
+<link rel="stylesheet" href="rig.css?v=1.10.0">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -308,6 +308,11 @@
           </ul>
           <p class="hint">Frost's effects and amps are its own models with their own names. Product names mentioned in the User Guide, such as Boss, Fender, Marshall or Electro-Harmonix models, are trademarks of their respective owners and are used only to describe the sound a model was inspired by. Frost is not affiliated with or endorsed by them.</p>
         </div>
+        <div class="panel pad">
+          <div class="paneltitle">Something not working?</div>
+          <p class="hint">Send a diagnostic: the website reads what it can from the pedal (firmware, preset, chain and the last MIDI messages it received, also from a controller on its USB HOST port), the controller's setup and the page's errors, shows it to you, and sends it only when you choose Send. You get a code to pass on with your message. No personal data beyond your browser version is sent.</p>
+          <button type="button" class="btn primary" id="diag-open">Send a diagnostic</button>
+        </div>
       </div>
     </section>
 
@@ -332,6 +337,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.9.1"></script>
+<script type="module" src="app.js?v=1.10.0"></script>
 </body>
 </html>
