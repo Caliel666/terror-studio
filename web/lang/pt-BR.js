@@ -14,6 +14,9 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Switch the controller to Advanced Custom?": "Mudar o controlador para Advanced Custom?",
+    "The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.": "O controlador está em outro modo dele (como Program Change), em que os botões ignoram o que esta página grava. O Gravar pode mudar para Advanced Custom, como o app do próprio controlador faz, depois de gravar as configurações. Só essa opção muda.",
+    "Switch and write": "Mudar e gravar",
     "Group": "Grupo",
     "Copy to every group": "Copiar para todos os grupos",
     "A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set.": "A+B e C+D no controlador mudam o grupo dele (1 a 8). Cada grupo guarda a própria configuração: escolha aqui o que vai configurar.",
