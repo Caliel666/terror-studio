@@ -151,6 +151,7 @@ website. With single-coil pickups, see [Single coils and humbuckers](User%20Guid
 |---|---|---|---|
 | OCTAVE | Polyphonic Octaver | DRY, SUB OCT, OCT UP | Electro-Harmonix POG |
 | DROP | Drop Tune | DROP, MIX | — |
+| ENVPITCH | Envelope Pitch Shifter: guitar level sweeps continuously between signed pitch endpoints (up to +/-2 semitones) | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, NOISE | — |
 
 ## Common controls
 

@@ -11,6 +11,7 @@
 #include "../effects/modulators/modulators.h"
 #include "../effects/octave/octave.h"
 #include "../effects/drop_tune/drop_tune.h"
+#include "../effects/envelope_pitch/envelope_pitch.h"
 #include "../effects/delays/delays.h"
 #include "../effects/reverbs/reverbs.h"
 #include "../effects/fcm/fcm_effect.h"
@@ -59,6 +60,7 @@ typedef union {
     FrostModState mod;
     FrostOctave octave;
     FrostDropTune drop;
+    FrostEnvPitch envpitch;
     FrostDD3 dd3;
     FrostDM2 dm2;
     FrostReverbActiveModel reverb_model;
