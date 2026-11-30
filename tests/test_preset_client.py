@@ -112,6 +112,18 @@ class PresetClientTests(unittest.TestCase):
         # beta.10: the old Singing Lead (SCREAM, SPACE PLATE) overloaded while playing (272-278k measured)
         old=[dict(type=9,params={}),dict(type=49,params={}),dict(type=3,params={}),dict(type=17,params={}),dict(type=19,params={'MODE':2})]
         self.assertGreater(est_modes(old),budget)
+    def test_two_nam_blocks_take_one_light_effect(self):
+        """Terror (2026-11-29, measured on the pedal): two NAM blocks with GATE + MONO DELAY overloaded (288-295k with
+        a DSP command, late blocks, both NAM switched off). The estimate carries a margin for two or more NAM blocks:
+        one light effect fits, a delay, a reverb or a second light effect does not. One NAM keeps its usual room."""
+        c=self.lib;c.ge_load_estimate.argtypes=[ct.POINTER(ct.c_uint)]
+        est=lambda types:c.ge_load_estimate((ct.c_uint*6)(*(list(types)+[255]*(6-len(types)))))
+        budget=c.ge_load_default()
+        for light in (1,57,27,29):self.assertLessEqual(est([light,33,33]),budget,light)     # GATE BOOST TREM SQUASH
+        for heavy in (5,17,60,19,8):self.assertGreater(est([33,33,heavy]),budget,heavy)    # MONO DELAY DIGI PING SPACE REVERB
+        self.assertGreater(est([1,33,33,57]),budget)                                        # two light ones
+        self.assertLessEqual(est([1,33,5,19]),budget)                                       # one NAM: gate, delay, reverb
+        self.assertLessEqual(est([45,47,5,19]),budget)                                      # two native heads: no NAM margin
     def test_space_mode_edit_is_refused_when_the_chain_would_not_fit(self):
         """beta.10: SPACE MODE costs 61-106k cycles (measured while playing). On a
         full chain a costlier MODE is refused with the DSP LIMIT popup and the

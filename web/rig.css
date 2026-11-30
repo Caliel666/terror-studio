@@ -768,6 +768,14 @@ dialog.t3k.t3k-wide .t3kpane { flex: 1; min-height: 0; overflow: auto; padding-b
   .rig .knobhint { position: static; flex: 1 1 100%; margin: 6px 0 0; text-align: center; }   /* below the knobs, not over them */
 }
 
+/* The chain's DSP estimate (web/load_budget.js), and library cards that do not fit greyed out with the reason. */
+.dspload { display: inline-flex; align-items: center; gap: 8px; font: 700 12px var(--head); letter-spacing: .06em; color: var(--txt); --lc: #3cf0b4; }
+.dspload[data-level="high"] { --lc: #ffb020; }
+.dspload[data-level="full"] { --lc: #ff3b5c; }
+.dspbar { position: relative; width: 90px; height: 8px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
+.dspbar i { position: absolute; inset: 0 auto 0 0; width: var(--load, 0%); background: var(--lc); border-radius: 4px; }
+.fx-card.nofit { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
+.fx-card.nofit .fx-add { color: #ff8a9a; }
 /* "Send a diagnostic" (web/diagnostic.js). */
 .diagdialog { width: min(760px, 94vw); max-height: 90vh; padding: 0; border-radius: 14px; border: 1px solid var(--stroke2); background: var(--surface, #0b1320); color: var(--txt); }
 .diagdialog::backdrop { background: #000a; }

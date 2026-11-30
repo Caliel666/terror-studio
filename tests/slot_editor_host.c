@@ -90,7 +90,7 @@ static uint32_t fx_next,fx_startup_acked;
 #else
 #define API __attribute__((visibility("default")))
 #endif
-static void ge_dsp_boot_large(void){unsigned k;uint8_t *b=(uint8_t *)&frost_fcm_rx;for(k=0;k<sizeof(frost_fcm_rx);++k)b[k]=0;} /* LARGE is zeroed at DSP start-up */
+static void ge_dsp_boot_large(void){unsigned k;uint8_t *b=(uint8_t *)&frost_fcm_rx,*b2=(uint8_t *)&frost_fcm_rx_b;for(k=0;k<sizeof(frost_fcm_rx);++k)b[k]=b2[k]=0;} /* LARGE is zeroed at DSP start-up */
 API void ge_init(void){unsigned k;files_host_written=0;files_host_write_ms=0;for(k=0;k<sizeof(host_files);++k)host_files[k]=0xff;ge_dsp_boot_large();host_rx_resets=host_flash_ops=host_flash_cut=host_flash_cut_bytes=0;now=1000;bad_blit=drop_count=drop_mode=wire_calls=mutations=poison=0;fx_next=fx_startup_acked=0;dsp_init();fw_init();fw_dsp_ready();}
 API void ge_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 #include "../firmware/controller/slot_transport.inc"
@@ -247,9 +247,12 @@ API unsigned ge_host(const uint8_t *q,unsigned n,uint8_t *out)
 API unsigned ge_files_byte(unsigned off){return off<sizeof(host_files)?host_files[off]:0;}
 API unsigned ge_rx_resets(void){return host_rx_resets;}
 API unsigned ge_fcm_client(unsigned field)
-{FrostFcmClient *c=&fcm_client;unsigned v[]={c->state,c->known,c->held_index,c->held_crc,c->failures,c->index,c->crc};return field<7?v[field]:0;}
+{FrostFcmClient *c=&fcm_client;unsigned v[]={c->state,c->known,c->held_index,c->held_crc,c->failures,c->index,c->crc,c->known_b,c->held_index_b,c->held_crc_b,c->cur};return field<11?v[field]:0;}
 API unsigned ge_dsp_rx(unsigned field)
 {FrostFcmRx *r=&frost_fcm_rx;unsigned v[]={r->state,r->index,r->crc,r->next,r->epoch};return field<5?v[field]:0;}
+/* Terror: record 1 (a second AMP block). */
+API unsigned ge_dsp_rx_b(unsigned field)
+{FrostFcmRx *r=&frost_fcm_rx_b;unsigned v[]={r->state,r->index,r->crc,r->next};return field<4?v[field]:0;}
 API unsigned ge_dsp_rx_byte(unsigned i){return i<sizeof(FrostFcmRecord)?((const uint8_t *)&frost_fcm_rx.rec)[i]:0;}
 API unsigned ge_fcm_ws(unsigned slot,unsigned field)
 {FrostFcmWorkspace *w;if(frost_chain.slots[slot].type!=FROST_FCM || !frost_chain.slots[slot].state.fcm.ring)return 0xffffffffu;

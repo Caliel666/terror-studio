@@ -22,7 +22,9 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_CALI_EQ,   /* beta.14: effects/cali_eq */
        FROST_PINGPONG,  /* beta.14: effects/pingpong (stereo) */
        FROST_SL100,     /* beta.14: effects/sl100 three-channel lead head */
-       FROST_ENVPITCH,  /* single-head envelope-controlled +/-12 semitone pitch */
+       FROST_SD1,FROST_MT2,FROST_HM2,FROST_FZ2,   /* effects/drives2 */
+       FROST_BASS,      /* Terror Studio: effects/bass, one octave down for a bass line */
+       FROST_ENVPITCH,  /* envelope-controlled +/-12 semitone pitch shifter */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset
@@ -37,7 +39,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
 #ifndef FROST_MOD_WORKSPACES
 #ifdef FROST_IR_LINK
 /* Stage 5 (31y16): the DSP RAM freed by moving the IR to the controller holds
- * a third modulation workspace, so an amp, CE-2 and one pitch shifter fit together. */
+ * a third modulation workspace, so AMP + CE-2 + DROP (or POG) fit together. */
 #define FROST_MOD_WORKSPACES 3u
 #else
 #define FROST_MOD_WORKSPACES 2u

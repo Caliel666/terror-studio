@@ -24,7 +24,7 @@ class FcmFilesTests(unittest.TestCase):
         cls.lib=ct.CDLL(str(build(ROOT/('build/fcm_files_editor.dll' if os.name=='nt' else 'build/fcm_files_editor.so'),
             ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         cls.lib.ge_fcm_ws_gain.restype=ct.c_float;
-        for f in ('ge_dsp_rx','ge_fcm_client','ge_fcm_ws'):getattr(cls.lib,f).restype=ct.c_uint
+        for f in ('ge_dsp_rx','ge_dsp_rx_b','ge_fcm_client','ge_fcm_ws'):getattr(cls.lib,f).restype=ct.c_uint
         cls.lib.ge_fcm_label.restype=ct.c_char_p;cls.lib.ge_fcm_label.argtypes=[ct.c_int]
         cls.lib.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
     def setUp(self):
@@ -110,4 +110,20 @@ class FcmFilesTests(unittest.TestCase):
         for _ in range(5):c.ge_advance(250);c.ge_pump(1)
         self.assertEqual(c.ge_dsp_rx(0),0);self.assertEqual(c.ge_fcm_client(1),0)
         self.assertLessEqual(c.ge_calls()-calls,10)
+    def test_second_amp_block_gets_record_1(self):
+        """Terror dual AMP: the second AMP block in the chain plays its own MODEL
+        from record 1; one playing the same MODEL as the first needs no copy."""
+        c=self.lib;a=B.pack_record('LEFT',model(gain=1.5));b=B.pack_record('RIGHT',model(gain=3.0))
+        self.pedal.add(5,a,say=lambda *_:None);self.pedal.add(9,b,say=lambda *_:None)
+        self.amp_route(5)
+        self.assertEqual(c.ge_type_change(4,AMP),1);self.settle();self.assertEqual(c.ge_queue(4,0,9),1);self.settle()
+        self.sync()
+        self.assertEqual([c.ge_dsp_rx(i) for i in range(3)],[2,5,struct.unpack_from('<I',a,396)[0]])
+        self.assertEqual([c.ge_dsp_rx_b(i) for i in range(3)],[2,9,struct.unpack_from('<I',b,396)[0]])
+        self.assertEqual((c.ge_fcm_ws(3,2),c.ge_fcm_ws(4,2)),(1,1))                 # both play a received record
+        self.assertAlmostEqual(c.ge_fcm_ws_gain(3),1.5,places=6);self.assertAlmostEqual(c.ge_fcm_ws_gain(4),3.0,places=6)
+        self.assertEqual((c.ge_fcm_client(7),c.ge_fcm_client(8)),(1,9))
+        calls=c.ge_calls();self.sync();self.assertLess(c.ge_calls()-calls,20)      # in sync: nothing resent
+        c.ge_queue(4,0,5);self.sync()                                              # the same MODEL as the first
+        self.assertAlmostEqual(c.ge_fcm_ws_gain(4),1.5,places=6);self.assertEqual(c.ge_dsp_rx_b(1),9)
 if __name__=='__main__':unittest.main()
