@@ -3021,8 +3021,8 @@
         {
           "name": "MAX",
           "unit": "ST",
-          "min": -700,
-          "max": 700,
+          "min": -1200,
+          "max": 1200,
           "step": 1,
           "initial": 100,
           "scale": 100
