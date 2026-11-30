@@ -4,7 +4,7 @@
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearChip, gearSvg, cabSvg, knobSvg, toggleSvg, GEAR_SHAPE } from './gear.js?v=1.10.0';
 import { keepName } from './i18n.js?v=1.10.0';
-import { estimate, fits, withType, BUDGET } from './load_budget.js?v=1.10.0';
+import { estimate, fits, withType, BUDGET, COST } from './load_budget.js?v=1.10.0';
 const EMPTY = 255, NAM = 33, STEREO = 6;   // STEREO: the NAM block's dual AMP switch (engine/stereo.h)
 const HEADS = new Set([45, 46, 47, 48, 49, 50, 51, 61]);   // native amp heads: two in a row play as a pair
 let catalog = null;
@@ -203,7 +203,7 @@ export class LiveView {
       const b = el('button', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
       b.type = 'button'; b.dataset.slot = s; b.dataset.kind = kind; b.setAttribute('aria-pressed', s === this.selected);
       if (!empty) b.style.setProperty('--effect-color', catalog.colors[eff.category]);
-      b.setAttribute('aria-label', `Block ${pos + 1}: ${empty ? 'empty' : `${eff.name}, ${on ? 'on' : 'off'}`}`);
+      b.setAttribute('aria-label', empty ? `Block ${pos + 1}: empty` : `Block ${pos + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
       if (!empty) nth[eff.category] = (nth[eff.category] || 0) + 1;
       const art = el('span', 'gear-art'); art.innerHTML = gearSvg(type, eff, empty ? '' : catalog.colors[eff.category], on);
       b.append(el('span', 'gear-halo'), el('span', 'gear-chip', empty ? `${pos + 1}` : gearChip(type, eff, nth[eff.category])), art,
@@ -249,6 +249,23 @@ export class LiveView {
     box.hidden = false; box.style.setProperty('--load', `${Math.min(100, pct)}%`);
     box.dataset.level = pct >= 95 ? 'full' : pct >= 80 ? 'high' : 'ok';
     box.querySelector('.dsptext').textContent = `DSP ${pct}%`;
+  }
+  /** The effects to take out of chain t (types by block) so that it fits, keeping the blocks in `keep` (the amps):
+   * the heaviest first. Their types, or null when even that is not enough. */
+  toTakeOut(t, keep) {
+    const left = [...t], out = [];
+    const others = left.map((x, s) => s).filter(s => !keep.includes(s) && left[s] !== EMPTY).sort((p, q) => (COST[left[q]] || 0) - (COST[left[p]] || 0));
+    for (const s of others) { if (fits(left)) break; out.push(left[s]); left[s] = EMPTY; }
+    return fits(left) ? out : null;
+  }
+  /** Why two amps do not fit in chain t (with the amps in the blocks of `keep`), naming what to take out of it: a
+   * generic "remove the delay" confused a player whose chain had only a CABINET IR besides the amps (30/11). */
+  roomMessage(t, keep, heads) {
+    const out = this.toTakeOut(t, keep) || [], names = out.map(x => catalog?.effects[x]?.name || `#${x}`).join(', ');
+    if (heads) return out.length ? `Two amps need room: take out ${names} first.` : 'Two amps need room: remove a heavy effect first.';
+    if (!out.length) return 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.';
+    const cab = out.includes(3) ? ' The cabinet does not fit with two NAM: use NAM captures that include the cabinet (amp + cab), or an IR outside the pedal.' : '';
+    return `Two NAM need room: take out ${names} first. Besides them only one light effect fits (GATE, BOOST, TREM or SQUASH).${cab}`;
   }
   /** Why effect t cannot go into block s (null: it fits), as the pedal would refuse it. */
   noRoom(s, t) {
@@ -318,7 +335,7 @@ export class LiveView {
       if ((dual === 'heads') === !!this.pair.heads) return;
       const { a, b } = this.pair, heads = dual === 'heads', ta = heads ? 45 : NAM, tb = heads ? 47 : NAM;
       if (!fits(withType(withType(c.types, a, ta), b, tb))) {
-        this.ui.refused(heads ? 'Two amps need room: remove a heavy effect first.' : 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.');
+        this.ui.refused(this.roomMessage(withType(withType(c.types, a, ta), b, tb), [a, b], heads));
         return;
       }
       this.selected = b;
@@ -338,7 +355,7 @@ export class LiveView {
     }
     // The chain it would become must fit (two NAM take one light effect besides them): say so instead of trying.
     { const t = [...c.types], free = empties.slice(0, need); free.forEach((s, i) => { t[s] = heads ? (i || nams.length ? 47 : 45) : NAM; });
-      if (!fits(t)) { this.ui.refused(heads ? 'Two amps need room: remove a heavy effect first.' : 'Two NAM need room: besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). Remove the delay, the reverb and the other heavy effects first.'); return; } }
+      if (!fits(t)) { this.ui.refused(this.roomMessage(t, [...nams, ...free], heads)); return; } }
     this.outMode = undefined;                          // read the pedal's OUTPUT MODE again
     await this.act(async () => {
       const add = async (s, t) => await again(() => this.live.setType(s, t)) && await again(() => this.live.setEnabled(s, true)) ? s : null;

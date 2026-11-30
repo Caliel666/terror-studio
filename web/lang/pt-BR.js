@@ -1099,6 +1099,10 @@ export default {
   },
 
   patterns: {
+    "Two NAM need room: take out {} first. Besides them only one light effect fits (GATE, BOOST, TREM or SQUASH).": "Os dois NAM precisam de espaço: tire antes {0}. Além deles só cabe um efeito leve (GATE, BOOST, TREM ou SQUASH).",
+    "Two NAM need room: take out {} first. Besides them only one light effect fits (GATE, BOOST, TREM or SQUASH). The cabinet does not fit with two NAM: use NAM captures that include the cabinet (amp + cab), or an IR outside the pedal.": "Os dois NAM precisam de espaço: tire antes {0}. Além deles só cabe um efeito leve (GATE, BOOST, TREM ou SQUASH). O gabinete não cabe junto com dois NAM: use capturas NAM que já têm o gabinete (amp + cab), ou um IR fora do pedal.",
+    "Two amps need room: take out {} first.": "Os dois amps precisam de espaço: tire antes {0}.",
+    "Block {}: empty": "Bloco {0}: vazio",
     "{} MIDI messages from the pedal.": "{0} mensagens MIDI do pedal.",
     "Sent. Your code: {}. Pass it on with your message in the group.": "Enviado. Seu código: {0}. Mande junto com a sua mensagem no grupo.",
     // TONE3000
