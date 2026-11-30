@@ -22,7 +22,7 @@ MIT notice below applies. No vendor radio library or stock firmware is linked.
 
 ## Built-in cabinet impulse response
 
-Release firmware images embed one cabinet impulse response as the built-in cabinet (CAB 00): **"Cookie Monster"** (`01-cookie-monster.wav`) from the **Jesters Brutal Pack 1.0** by Jesters, released under **CC0 1.0** (public domain dedication). Frost obtained it from [OrbitCab](https://github.com/darwinscat/orbitcab) by Darwin's Cat (`resources/ir/`), whose [asset ledger](https://github.com/darwinscat/orbitcab/blob/main/docs/ASSET-LICENSES.md) records the pack's CC0 grant. For the firmware it is trimmed to 512 taps and stored as 16-bit coefficients. CC0 requires no attribution; this credit is given with thanks. The WAV itself is not part of this source tree.
+Release firmware images embed one cabinet impulse response as the built-in cabinet (CAB 00): **"Cookie Monster"** (`01-cookie-monster.wav`) from the **Jesters Brutal Pack 1.0** by Jesters, released under **CC0 1.0** (public domain dedication). Frost obtained it from OrbitCab by Darwin's Cat (`github.com/darwinscat/orbitcab`, `resources/ir/`), whose asset ledger (`docs/ASSET-LICENSES.md`) recorded the pack's CC0 grant; that repository is no longer online. The same WAV is attached to the [v0.1.1 release](https://github.com/freelender/frost-gp5/releases/tag/v0.1.1) for source builds (SHA-256 `48b4e8dc8bde8595f8b8153128e99debd981c30b2b7a427e8bf8f3db0a84f49f`). For the firmware it is trimmed to 512 taps and stored as 16-bit coefficients. CC0 requires no attribution; this credit is given with thanks. The WAV itself is not part of this source tree.
 
 MIT License
 
