@@ -384,9 +384,28 @@ play the looper; loops keep running in Effects mode). Give B+C an action on the
 Controller page first: that makes B and C report themselves as a pair. While the
 looper's audio is on, B+C only switch the mode and the GP-5 does not run that
 action; a B or C press on its own reaches the GP-5 0.1 s later than usual. With
-the audio off, B+C run their action on the GP-5. The mode button at the top of the
-Looper page switches too. Hold **D** in Loop mode for drum mode. The GP-5 shows the looper on its footswitch light and screen
-(CC 42 to 44 on channel 16, see [MIDI commands](Midi%20Command.md)).
+the audio off, B+C run their action on the GP-5. The GP-5 shows the looper on its
+footswitch light and screen (CC 42 to 44 on channel 16, see
+[MIDI commands](Midi%20Command.md)).
+
+The three buttons at the top of the Looper page choose the mode too:
+
+- **Effects**: the footswitches do what the Controller page set; loops keep
+  playing.
+- **Loop**: the footswitches play the looper.
+- **Drums**: A, B and C play the drums of the set shown, D changes the set and
+  holding D goes back to Loop mode. Holding **D** in Loop mode enters it too.
+
+Below them the page draws the controller, with what a press, a double press and
+a 2-second hold of each footswitch do in the mode shown, as the looper stands
+now: A says Record, Overdub or Play for the selected track, and D taps the tempo
+until there is a loop. In Loop and Drums mode, clicking a footswitch there plays
+it like the real one (hold the mouse button 2 seconds for a hold).
+
+**Tuner** shows the note of the guitar that comes in from the GP-5 over USB,
+with how many cents it is off, so you can tune while looping without looking
+down at the pedal. It starts the audio if it is off and reads notes down to
+about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
 ## Firmware
 
@@ -405,6 +424,18 @@ operation finishes; the progress log reports section writes and restart.
 
 The About page describes Frost, credits the project it builds on and provides
 the Ko-fi support link (ko-fi.com/freelender). It does not change pedal data.
+
+### Diagnostic report
+
+When something does not work as expected, choose **Diagnostic report** on the
+About page (the Controller page links to it too). The website reads what it can:
+its own version and your browser, the pedal's firmware, status and chain, the
+last MIDI messages the pedal received (also from a controller on its USB HOST
+port, and what came before the website connected), the controller's setup and
+the page's errors. Say what happened, choose **Copy** and paste the report into
+a new GitHub issue. Nothing is sent by itself, and the report holds no personal
+data beyond your browser version. Keep the pedal on between the problem and the
+report: it keeps the MIDI messages in memory until it is switched off.
 
 ## Quick troubleshooting
 

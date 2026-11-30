@@ -92,6 +92,47 @@ static FrostFsw fsw[FROST_FSW];
 static uint8_t fsw_def[16];
 static unsigned fsw_got;                           /* bit i: definition byte i received since the last press (bit 12: the pair) */
 void fw_midi_event(const uint8_t *packet);
+/* The last MIDI messages that reached Frost, before any filtering (USB from a computer or from a controller's
+ * USB HOST port, BLE), for the website's diagnostic report: what a controller really sends when the pedal does
+ * something unexpected. Timing clock and other real-time bytes are only counted. A footswitch action that Frost runs
+ * itself (fsw_fire) is logged too, marked. RAM only: a power-off clears it. Read by 7E 22 (slot_editor.h).
+ * The website talks to the pedal in SysEx over the same USB port, about 17 packets a second (measured 29/11): only
+ * the start of a SysEx message that is not the website's is logged, the rest counted. And the first website command
+ * after 10 s without one keeps a copy of the log as it was (fw_site_command, from bank_host.inc): the report then
+ * still shows what came before the website was connected, such as a controller on the USB HOST port. That command's
+ * own SysEx start, logged just before it ran, is left out of the copy. */
+#define FROST_MIDI_LOG 64u
+#define FROST_SITE_QUIET_MS 10000u
+typedef struct { uint32_t ms; uint8_t p[4]; } FrostMidiLog;   /* ms bit 31: a footswitch action Frost ran itself */
+static FrostMidiLog midi_log[FROST_MIDI_LOG],midi_before[FROST_MIDI_LOG];
+static uint32_t midi_log_total,midi_log_clock,midi_log_sysex,midi_before_total,midi_before_at,midi_site_ms;
+static unsigned midi_log_self,midi_site_seen,midi_before_kept;
+void fw_site_command(void);
+void fw_site_command(void)
+{
+    uint32_t now=gp5_ms();unsigned i;
+    if(!midi_site_seen || now-midi_site_ms>FROST_SITE_QUIET_MS){
+        /* The website was quiet, so this command's SysEx start was logged a moment ago as the newest entry: not in the copy. */
+        const FrostMidiLog *e=&midi_log[(midi_log_total-1u)%FROST_MIDI_LOG];
+        unsigned cin=e->p[0]&0x0fu,own=midi_log_total && cin>=4u && cin<=7u && e->p[1]==0xf0u && ((now-e->ms)&0x7fffffffu)<1000u;
+        for(i=0;i<FROST_MIDI_LOG;++i)midi_before[i]=midi_log[i];
+        midi_before_total=midi_log_total-own;
+        midi_before_kept=(midi_log_total<FROST_MIDI_LOG?(unsigned)midi_log_total:FROST_MIDI_LOG)-own;
+        midi_before_at=now|1u;   /* never 0: 0 means no copy yet */
+    }
+    midi_site_seen=1;midi_site_ms=now;
+}
+static void midi_log_add(const uint8_t *p,uint32_t now)
+{
+    FrostMidiLog *e;unsigned cin=p[0]&0x0fu;
+    if(cin==0x0fu && p[1]>=0xf8u){++midi_log_clock;return;}
+    if(cin>=4u && cin<=7u){                         /* SysEx */
+        ++midi_log_sysex;
+        if(p[1]!=0xf0u || (midi_site_seen && now-midi_site_ms<3000u))return;
+    }
+    e=&midi_log[midi_log_total%FROST_MIDI_LOG];
+    e->ms=(now&0x7fffffffu)|(midi_log_self?0x80000000u:0u);e->p[0]=p[0];e->p[1]=p[1];e->p[2]=p[2];e->p[3]=p[3];++midi_log_total;
+}
 static void fsw_reset(void)
 {unsigned n,i;for(n=0;n<FROST_FSW;++n){for(i=0;i<16u;++i)fsw[n].def[i]=0;fsw[n].have=fsw[n].down=fsw[n].done=fsw[n].tapped=fsw[n].pending=fsw[n].alt=fsw[n].later=fsw[n].joins=fsw[n].wait=0;fsw[n].down_ms=fsw[n].up_ms=0;}for(i=0;i<16u;++i)fsw_def[i]=0;fsw_got=0;}
 static unsigned fsw_has(const FrostFsw *s,unsigned g){return s->def[4u*g]!=0u && s->def[4u*g]<=5u;}
@@ -115,7 +156,7 @@ static void fsw_fire(FrostFsw *s,unsigned g)       /* g: 0 tap, 1 double, 2 hold
      * the effect as it was instead of switching it once; a fixed value (kind 1) runs once. */
     if(fsw_waits(kind,a) && !midi_editable()){if(kind>=3u)s->later^=(uint8_t)(1u<<g);else s->later|=(uint8_t)(1u<<g);return;}
     if(kind==5u){fsw_ctl();return;}
-    if(kind==2u){p[0]=0x0cu;p[1]=0xc0u;p[2]=(uint8_t)a;p[3]=0;fw_midi_event(p);return;}
+    if(kind==2u){p[0]=0x0cu;p[1]=0xc0u;p[2]=(uint8_t)a;p[3]=0;midi_log_self=1;fw_midi_event(p);midi_log_self=0;return;}
     if(kind==3u){
         if(a==86u)v=view==TUNER?0u:127u;
         else if(a==90u)v=midi_bypass?0u:127u;
@@ -123,7 +164,7 @@ static void fsw_fire(FrostFsw *s,unsigned g)       /* g: 0 tap, 1 double, 2 hold
         else{s->alt^=(uint8_t)(1u<<g);v=(s->alt>>g)&1u?127u:0u;}
     }else if(kind==4u){s->alt^=(uint8_t)(1u<<g);v=(s->alt>>g)&1u?b:c;}
     else v=b;
-    p[0]=0x0bu;p[1]=0xb0u;p[2]=(uint8_t)a;p[3]=(uint8_t)(v&127u);fw_midi_event(p);
+    p[0]=0x0bu;p[1]=0xb0u;p[2]=(uint8_t)a;p[3]=(uint8_t)(v&127u);midi_log_self=1;fw_midi_event(p);midi_log_self=0;
 }
 /* The press itself, once no neighbour can join it any more. */
 static void fsw_go(FrostFsw *s)
@@ -235,6 +276,7 @@ void fw_midi_event(const uint8_t *packet)
 {
     unsigned cin=packet[0],status=packet[1],cc=packet[2],value=packet[3],i;
     uint32_t now=gp5_ms();
+    midi_log_add(packet,now);
     if(cin==0x0fu && status>=0xf8u){midi_clock(status);return;}
     if(cin==0x0bu && status==0xbfu && cc<128u && value<128u){fsw_midi(cc,value,now);return;}   /* channel 16: footswitch gestures */
     if(cin==0x0cu && status==0xc0u && cc<128u){(void)midi_load(cc);return;}

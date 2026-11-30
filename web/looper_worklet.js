@@ -41,6 +41,7 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'drumVol': e.drum.vol = Math.max(0, Math.min(1, Number(m.v))); break;
         case 'drumBars': if (!e.len) e.drum.bars = [1, 2, 4].includes(m.v) ? m.v : 1; break;
         case 'drumMode': this.ctl.drum = !this.ctl.drum; if (this.ctl.drum) e.drumStart(); this.port.postMessage({ event: 'drum' }); break;
+        case 'drumSet': if (this.ctl.drum !== !!m.on) { this.ctl.drum = !!m.on; if (this.ctl.drum) e.drumStart(); this.port.postMessage({ event: 'drum' }); } break;   // the page's mode choice
         case 'export': this.port.postMessage({ exported: e.exportTracks() }); break;
         case 'save': this.port.postMessage({ session: e.serialize() }); break;
         case 'restore': this.port.postMessage({ restored: e.restore(m.session) }); break;
