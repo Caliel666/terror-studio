@@ -50,17 +50,17 @@ class EnvelopePitchTests(unittest.TestCase):
         self.assertLessEqual(c.ep_state_bytes(),120)
 
     def test_pitch_ratio_is_accurate_through_full_seven_semitone_range(self):
-        for semitones in (-7.0,-6.0,-1.25,-0.01,0.0,0.75,1.5,4.0,6.0,7.0):
+        for semitones in (-12.0,-10.0,-7.0,-1.25,-0.01,0.0,0.75,1.5,4.0,7.0,10.0,12.0):
             actual=self.c.ep_ratio(semitones)
             expected=2.0**(semitones/12.0)
             self.assertAlmostEqual(actual,expected,delta=1.0e-5)
 
     def test_envelope_maps_min_to_max_and_invert_reverses_it(self):
-        p=self.params(-7.0,7.0,0,threshold=10)
+        p=self.params(-12.0,12.0,0,threshold=10)
         threshold=0.0001+10*0.0005
         self.assertAlmostEqual(self.c.ep_map(0.0,p),-7.0,places=5)
         self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),7.0,places=5)
-        p=self.params(-7.0,7.0,1,threshold=10)
+        p=self.params(-12.0,12.0,1,threshold=10)
         self.assertAlmostEqual(self.c.ep_map(0.0,p),7.0,places=5)
         self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),-7.0,places=5)
 
@@ -77,7 +77,7 @@ class EnvelopePitchTests(unittest.TestCase):
 
     def test_fractional_semitone_pitch_works_in_both_directions(self):
         f0=220.0;n=44100
-        for semitones in (-7.0,-1.25,1.25,7.0):
+        for semitones in (-12.0,-7.0,-1.25,1.25,7.0,12.0):
             p=self.params(semitones,semitones,attack=8,release=180,threshold=10)
             y=self.process(tone(f0,n),p)
             got=zero_cross_frequency(y[18000:])
