@@ -60,9 +60,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * default and the costliest), CRUNCH 67,399 (BRT 68,485), CLEAN 53,305
       * (BRT 54,398). Costed at LEAD. (Per-sample kernel was LEAD 102,021.) */
      81000,
-     /* 62 ENVPITCH: reserved at 35k slot cycles (20k base + 35k = 19.8%
-      * of the 278,494-cycle block). Conservative admission estimate only;
-      * verify with the GP-5 slot-load meter before treating as qualified. */
+     /* 62 ENVPITCH: reserve 35k at the full +/-7 semitone range (20k base
+      * + 35k = 19.8% of the 278,494-cycle block). This is a conservative
+      * admission estimate, not a hardware measurement; qualify at both ends
+      * of the range with the GP-5 slot-load meter. */
      35000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];

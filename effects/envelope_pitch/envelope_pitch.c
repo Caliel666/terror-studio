@@ -28,11 +28,14 @@ typedef char frost_envpitch_state_fits[(sizeof(FrostEnvPitch)<=120u)?1:-1];
 #define ENVPITCH_START (ENVPITCH_DMIN+(float)ENVPITCH_FADE+536.0f)
 #define ENVPITCH_WET_STEP 0.02f
 
-/* 2^(semitones/12), fourth-order Taylor over [-2,+2], without libm. */
+/* 2^(semitones/12), sixth-order Taylor over [-7,+7]. The degree-6
+ * approximation stays within 0.001 cent over the full control range and
+ * avoids libm / a table lookup on the M4. */
 static inline __attribute__((always_inline)) float envpitch_ratio(float semitones)
 {
-    return 1.0f+semitones*(0.057762265f+semitones*(0.001667850f+
-           semitones*(0.0000320803f+semitones*0.0000004638f)));
+    float x=semitones*0.0577622650f;
+    return 1.0f+x*(1.0f+x*(0.5f+x*(0.166666667f+x*(0.041666667f+
+           x*(0.008333333f+x*0.001388889f)))));
 }
 
 /* THRESH 0..100 maps to an input level of 0.0001..0.0501. Full envelope
@@ -41,9 +44,9 @@ static inline __attribute__((always_inline)) float envpitch_map(float envelope,c
 {
     float threshold=0.0001f+frost_clampf(p[5],0.0f,100.0f)*0.0005f;
     float amount=frost_clampf((envelope-threshold)*5.0f,0.0f,1.0f);
-    float lo=frost_clampf(p[0],-2.0f,2.0f),hi=frost_clampf(p[1],-2.0f,2.0f);
+    float lo=frost_clampf(p[0],-7.0f,7.0f),hi=frost_clampf(p[1],-7.0f,7.0f);
     if(p[2]>=0.5f)amount=1.0f-amount;
-    return frost_clampf(lo+amount*(hi-lo),-2.0f,2.0f);
+    return frost_clampf(lo+amount*(hi-lo),-7.0f,7.0f);
 }
 
 /* Store the pitch input and its low-passed /8 analysis copy. The onset energy
@@ -102,7 +105,7 @@ float frost_envpitch_sample(FrostEnvPitch *s,float x,const float *p)
         amount=0.08f*frost_clampf(frost_absf(pitch)*0.5f,0.0f,1.0f);
         pitch+=random*amount;
     }
-    pitch=frost_clampf(pitch,-2.0f,2.0f);
+    pitch=frost_clampf(pitch,-7.0f,7.0f);
     if(direction && s->direction && direction!=s->direction)
         frost_ps_jump(&s->head,ENVPITCH_START,64u);
     if(direction)s->direction=direction;
