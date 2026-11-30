@@ -49,7 +49,7 @@ class EnvelopePitchTests(unittest.TestCase):
         self.assertEqual(c.ep_history_bytes(),c.ep_modulation_bytes())
         self.assertLessEqual(c.ep_state_bytes(),120)
 
-    def test_pitch_ratio_is_accurate_through_full_seven_semitone_range(self):
+    def test_pitch_ratio_is_accurate_through_full_twelve_semitone_range(self):
         for semitones in (-12.0,-10.0,-7.0,-1.25,-0.01,0.0,0.75,1.5,4.0,7.0,10.0,12.0):
             actual=self.c.ep_ratio(semitones)
             expected=2.0**(semitones/12.0)
@@ -58,11 +58,11 @@ class EnvelopePitchTests(unittest.TestCase):
     def test_envelope_maps_min_to_max_and_invert_reverses_it(self):
         p=self.params(-12.0,12.0,0,threshold=10)
         threshold=0.0001+10*0.0005
-        self.assertAlmostEqual(self.c.ep_map(0.0,p),-7.0,places=5)
-        self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),7.0,places=5)
+        self.assertAlmostEqual(self.c.ep_map(0.0,p),-12.0,places=5)
+        self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),12.0,places=5)
         p=self.params(-12.0,12.0,1,threshold=10)
-        self.assertAlmostEqual(self.c.ep_map(0.0,p),7.0,places=5)
-        self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),-7.0,places=5)
+        self.assertAlmostEqual(self.c.ep_map(0.0,p),12.0,places=5)
+        self.assertAlmostEqual(self.c.ep_map(threshold+0.2,p),-12.0,places=5)
 
     def test_attack_and_release_follow_the_selected_time_constants(self):
         c=self.c;p=self.params(0.0,1.0,attack=100,release=500,threshold=0)
