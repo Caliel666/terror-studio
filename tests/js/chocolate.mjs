@@ -146,6 +146,31 @@ all = await link.readSwitches();
 assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(rec(2)))), { ...D, id: 'preset', preset: 7 });
 const changed = [...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []);
 assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)), 'a write touches only its own footswitch');
+// All 8 groups (A+B and C+D on the controller change the group). A new Chocolate Plus, read with CubeSuite, has PC 0
+// on every footswitch of groups 2 to 8: a press there loads preset 01 whatever group 1 says. The demo is the same.
+{
+  const groups = await link.readGroups();
+  assert.equal(groups.length, 8); assert.ok(groups.every(g => g.length === 4 && g.every(r => r.length === C.CHOC.RECORD)));
+  assert.deepEqual(C.parseRecord(groups[0][2]), C.parseRecord(rec(2)), 'group 1 is what readSwitches reads');
+  for (const g of groups.slice(1)) for (const r of g) assert.deepEqual(C.parseRecord(r), { mode: C.SINGLE, a: [{ channel: 1, type: 0, d1: 0, d2: 0 }], b: [] });
+  // Each group keeps its own setup: footswitch B loads another preset in every group, and nothing else changes.
+  for (let g = 0; g < 8; g++) await link.write(C.recordAddress(1, g), C.buildRecord(groups[g][1], C.recordOfSetup(C.quickSetup({ ...D, id: 'preset', preset: 10 + g }))));
+  const again = await link.readGroups();
+  again.forEach((g, k) => assert.deepEqual(C.recognize(C.setupOfRecord(C.parseRecord(g[1]))), { ...D, id: 'preset', preset: 10 + k }, `group ${k + 1} plays its own B`));
+  again.forEach((g, k) => [0, 2, 3].forEach(i => assert.deepEqual(g[i], groups[k][i], `group ${k + 1}, footswitch ${i}: untouched`)));
+  assert.equal(C.recordAddress(1, 7), C.CHOC.BASE + (7 * 4 + 1) * C.CHOC.RECORD);
+}
+// The mode (byte 0): the records are played only in Advanced Custom (3). A controller left in Program Change is switched
+// by writing that one byte, as its app does; nothing else in the header changes.
+{
+  const head = await link.readHeader();
+  assert.equal(head.length, C.CHOC.BASE); assert.equal(head[C.CHOC.MODE], C.CHOC.ADVANCED);
+  sim.memory[0] = 0;                                              // Program Change, as a player had it
+  const before = sim.memory.slice();
+  await link.write(C.CHOC.MODE, Uint8Array.of(C.CHOC.ADVANCED));
+  assert.equal((await link.readHeader())[0], C.CHOC.ADVANCED);
+  assert.deepEqual([...sim.memory].flatMap((x, i) => x !== before[i] ? [i] : []), [0], 'only the mode byte changed');
+}
 // A long read is asked in pieces no bigger than the editor's own (1009 bytes).
 assert.equal((await link.read(0, 3000)).length, 3000);
 // Nothing answers: a clear error, not a hang.

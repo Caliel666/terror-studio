@@ -14,6 +14,14 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Switch the controller to Advanced Custom?": "Mudar o controlador para Advanced Custom?",
+    "The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.": "O controlador está em outro modo dele (como Program Change), em que os botões ignoram o que esta página grava. O Gravar pode mudar para Advanced Custom, como o app do próprio controlador faz, depois de gravar as configurações. Só essa opção muda.",
+    "Switch and write": "Mudar e gravar",
+    "Group": "Grupo",
+    "Copy to every group": "Copiar para todos os grupos",
+    "A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set.": "A+B e C+D no controlador mudam o grupo dele (1 a 8). Cada grupo guarda a própria configuração: escolha aqui o que vai configurar.",
+    "Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.": "Põe a configuração do grupo mostrado nos 8 grupos. Nada é gravado antes de Gravar no controlador.",
+    "The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.": "O controlador não está no modo Advanced Custom (pode estar em Program Change ou Custom Control): nesses modos ele ignora o que esta página grava. Clique em Gravar para mudar para Advanced Custom e pôr esta configuração nele.",
     // Diagnostic report (web/diagnostic.js)
     "Diagnostic report": "Relatório de diagnóstico",
     "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing leaves this page: copy the report and paste it into a new issue on GitHub.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada sai desta página: copie o relatório e cole numa issue nova no GitHub.",
@@ -786,6 +794,12 @@ export default {
   },
 
   patterns: {
+    "Group {}": "Grupo {0}",
+    "Group {} · not written": "Grupo {0} · não gravado",
+    "Group {} · PC 0 on every footswitch": "Grupo {0} · PC 0 em todos os botões",
+    "The setup of group {} is now in every group. Choose Write to controller to keep it.": "A configuração do grupo {0} agora está em todos os grupos. Clique em Gravar no controlador para guardar.",
+    "Footswitch {} sent {text} (group {}), passed to the GP-5": "Botão {0} mandou {1} (grupo {2}), repassado para a GP-5",
+    "Footswitch {} sent {text} (group {})": "Botão {0} mandou {1} (grupo {2})",
     "{} MIDI messages from the pedal.": "{0} mensagens MIDI do pedal.",
     // Looper page (looper_view.js, looper_engine.js)
     'Section {}': 'Seção {0}',

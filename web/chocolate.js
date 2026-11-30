@@ -12,7 +12,11 @@
 // 5 bytes: 1 (in use), MIDI channel - 1, type (0 PC, 1 CC, 2 note on, 3 note off), data 1, data 2; the first unused
 // entry ends the list (measured with three messages in a bank, 27/11). Other bytes are kept as read.
 
-export const CHOC = { BASE: 0x5d, RECORD: 417, SWITCHES: 4, GROUPS: 8, SIZE: 23646, BANK_B: 0x50, MAX_MESSAGES: 16, ENTRY: 5, CHUNK: 1009 };
+export const CHOC = { BASE: 0x5d, RECORD: 417, SWITCHES: 4, GROUPS: 8, SIZE: 23646, BANK_B: 0x50, MAX_MESSAGES: 16, ENTRY: 5, CHUNK: 1009, MODE: 0, ADVANCED: 3 };
+// Byte 0 of the memory is the controller's mode, as its app sets it: the footswitch records below are played only in
+// Advanced Custom (3, read from a Chocolate set to Advanced Custom with CubeSuite, 27/11). In its other modes (Program
+// Change, Custom Control) it sends its own messages and ignores the records: a player with "Program Change A" saw
+// nothing change after writing from the website (29/11).
 export const SWITCH_NAMES = ['A', 'B', 'C', 'D'];
 // Footswitch behaviours (record byte +0), as the maker's editor stores them: 0 bank A at each press, 1 A and B in
 // turn, 2 A on press and B on release, 3 A repeated while held, 4 A on a short press and B on a long press.
@@ -332,6 +336,13 @@ export class ChocolateLink {
   }
   /** The four footswitch records of group 1, as bytes. */
   async readSwitches() { return this.read(CHOC.BASE, CHOC.SWITCHES * CHOC.RECORD); }
+  /** The memory before the footswitch records (byte 0: the mode). */
+  async readHeader() { return this.read(0, CHOC.BASE); }
+  /** All 8 groups (A+B and C+D on the controller change the group): groups[g][sw], each a 417-byte record. */
+  async readGroups() {
+    const all = await this.read(CHOC.BASE, CHOC.GROUPS * CHOC.SWITCHES * CHOC.RECORD), R = CHOC.RECORD;
+    return Array.from({ length: CHOC.GROUPS }, (_, g) => Array.from({ length: CHOC.SWITCHES }, (_, i) => all.slice((g * CHOC.SWITCHES + i) * R, (g * CHOC.SWITCHES + i + 1) * R)));
+  }
 }
 
 // ---- a simulated controller (demo and tests): answers the same packets from a memory image ----
@@ -339,6 +350,9 @@ export function defaultMemory() {
   const m = new Uint8Array(CHOC.SIZE);
   m.set([3, 1, 0, 0, 0x20, 0, 0x21, 0, 0x22, 0, 0x23, 0, 7, 1]);
   ['prev', 'next', 'tap', 'tuner'].forEach((id, i) => m.set(buildRecord(new Uint8Array(CHOC.RECORD), recordOfSetup(quickSetup({ ...QUICK_DEFAULTS, id }))), recordAddress(i)));
+  // Groups 2 to 8 as on a new Chocolate Plus (read from a real one): PC 0 on every footswitch.
+  const pc0 = buildRecord(new Uint8Array(CHOC.RECORD), { mode: SINGLE, a: [{ type: 0, channel: 1, d1: 0, d2: 0 }], b: [] });
+  for (let g = 1; g < CHOC.GROUPS; g++) for (let i = 0; i < CHOC.SWITCHES; i++) m.set(pc0, recordAddress(i, g));
   return m;
 }
 export class SimulatedChocolate {

@@ -50,6 +50,7 @@ export class ControllerView {
     this.root = root; this.hooks = hooks;
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
     this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
+    this.group = 0; this.groupSetups = null;                    // the controller's 8 groups; the page shows this.group
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     // Effects mode: the footswitches go on to the GP-5, except B+C while the looper runs (they switch it to Loop mode).
     this.gate = new PairGate({ send: m => this.bridgeOut()?.send(m), toggle: () => this.hooks.loop?.toggle() });
@@ -88,7 +89,12 @@ export class ControllerView {
         </div>
         <p class="ctlhelp"><span>To set it up: plug the Chocolate Plus into this computer by USB with its switch on U, choose Find controller, set each footswitch and choose Write to controller.</span> <span>On stage: the setup stays in the controller. Plug its USB HOST port into the GP-5 and put its switch on H.</span> <span>Close the maker's editor (CubeSuite) while this page talks to the controller.</span></p>
       </div>
-      <fieldset class="ctlpanel" data-role="panel"><legend data-role="legend"></legend><div data-role="body"></div></fieldset>`;
+      <fieldset class="ctlpanel" data-role="panel"><legend data-role="legend"></legend>
+        <div class="ctlgroups">
+          <label class="ctlgroup" title="A+B and C+D on the controller change its group (1 to 8). Each group keeps its own setup: choose here the one to set."><span>Group</span><select data-role="group"></select></label>
+          <button class="btn ghost small" type="button" data-role="copyall" title="Put the setup of the group shown in all 8 groups. Nothing is written until Write to controller.">Copy to every group</button>
+        </div>
+        <div data-role="body"></div></fieldset>`;
     const row = this.q('row');
     SWITCH_NAMES.forEach((name, i) => {
       const b = el('button', 'ctlfs'); b.type = 'button'; b.dataset.sw = i;
@@ -118,8 +124,33 @@ export class ControllerView {
     this.q('demo').onclick = () => this.startDemo();
     this.q('reread').onclick = () => this.read();
     this.q('write').onclick = () => this.write();
+    const groups = this.q('group');
+    for (let g = 0; g < CHOC.GROUPS; g++) { const o = new Option(`Group ${g + 1}`, String(g)); o.dataset.en = o.text; groups.add(o); }
+    groups.onchange = () => this.showGroup(Number(groups.value));
+    this.q('copyall').onclick = () => this.copyToAll();
   }
-  get dirty() { return this.setups.some((s, i) => !same(recordOfSetup(s), this.saved[i])); }
+  /** A group whose setup on this page differs from what the controller has. */
+  groupDirty(g) { return !!this.groupSetups?.[g]?.some((s, i) => !same(recordOfSetup(s), this.groupSaved[g][i])); }
+  get dirty() { return !!this.groupSetups && this.groupSetups.some((_, g) => this.groupDirty(g)); }
+  /** Something to write: a change in any group, or the controller's mode. */
+  get pending() { return this.dirty || !this.advanced; }
+  /** Every footswitch of group g sends only PC 0 on channel 1 (preset 01): groups 2 to 8 of a new Chocolate Plus. */
+  pcZero(g) {
+    return !!this.groupSetups?.[g]?.every(s => { const r = recordOfSetup(s); return r.a.length === 1 && !r.b.length && r.a[0].type === 0 && r.a[0].d1 === 0 && r.a[0].channel === 1; });
+  }
+  /** The page edits one group at a time; each keeps its own changes until Write. */
+  useGroup() { const g = this.group; this.records = this.groups[g]; this.setups = this.groupSetups[g]; this.saved = this.groupSaved[g]; this.custom = this.groupCustom[g]; }
+  showGroup(g) { if (!this.groupSetups || this.busy || g === this.group) return; this.group = g; this.useGroup(); this.render(); }
+  /** The setup of the group shown, in all 8 groups: on this page until Write. A choice, for players who want the
+   * controller to play the same whatever group A+B or C+D left it in. */
+  copyToAll() {
+    if (!this.groupSetups || this.busy) return;
+    this.groupSetups.forEach((set, g) => { if (g === this.group) return; this.setups.forEach((s, i) => { set[i] = setupOfRecord(recordOfSetup(s)); }); this.groupCustom[g] = this.custom.slice(); });
+    this.render();
+    this.hooks.toast?.(`The setup of group ${this.group + 1} is now in every group. Choose Write to controller to keep it.`);
+  }
+  /** The controller plays its footswitch records only in Advanced Custom mode (chocolate.js, CHOC.MODE). */
+  get advanced() { return !this.header || this.header[CHOC.MODE] === CHOC.ADVANCED; }
 
   // ---- the effects of the preset playing now on the GP-5 (names only: MIDI addresses chain positions) ----
   effect(block) {
@@ -162,26 +193,42 @@ export class ControllerView {
     if (!this.link || this.busy) return;
     this.busy = true; this.say('Reading the controller…');
     try {
-      const all = await this.link.readSwitches();
-      this.records = [0, 1, 2, 3].map(i => all.slice(i * CHOC.RECORD, (i + 1) * CHOC.RECORD));
-      this.setups = this.records.map(r => setupOfRecord(parseRecord(r)));
-      this.saved = this.setups.map(recordOfSetup);
-      this.custom = this.setups.map(s => recognize(s).id === 'custom');
+      // All 8 groups: A+B and C+D on the controller change its group, and each group has its own setup (a new
+      // Chocolate Plus: PC 0, preset 01, on every footswitch of groups 2 to 8). The page edits the group chosen in
+      // its Group list and writes every group that changed.
+      this.header = await this.link.readHeader();
+      this.groups = await this.link.readGroups();
+      this.groupSetups = this.groups.map(set => set.map(r => setupOfRecord(parseRecord(r))));
+      this.groupSaved = this.groupSetups.map(set => set.map(recordOfSetup));
+      this.groupCustom = this.groupSetups.map(set => set.map(s => recognize(s).id === 'custom'));
+      if (!(this.group >= 0 && this.group < CHOC.GROUPS)) this.group = 0;
+      this.useGroup();
       this.busy = false; this.say('');
-    } catch (e) { this.busy = false; this.records = null; this.say(e.message || String(e), 'bad'); }
+    } catch (e) { this.busy = false; this.records = null; this.groupSetups = null; this.say(e.message || String(e), 'bad'); }
   }
   async write() {
-    if (!this.link || !this.records || this.busy || !this.dirty) return;
+    if (!this.link || !this.records || this.busy || !this.pending) return;
+    // The controller's own mode is the player's choice: asked first, never switched silently. Declined, the setups are
+    // still written (they play once the controller is in Advanced Custom), and the mode stays as it is.
+    let switchMode = false;
+    if (!this.advanced) {
+      const title = 'Switch the controller to Advanced Custom?', text = 'The controller is in another of its modes (such as Program Change), where its footswitches ignore the setups this page writes. Write can switch it to Advanced Custom, as its own app does, after writing the setups. Only that setting changes.';
+      switchMode = !!(await (this.hooks.ask ? this.hooks.ask(title, text, 'Switch and write') : Promise.resolve(confirm(`${title}\n\n${text}`))));
+      if (!switchMode && !this.dirty) return;
+    }
     this.busy = true; this.say('Writing to the controller…');
     try {
-      for (let i = 0; i < 4; i++) {
-        const want = recordOfSetup(this.setups[i]);
-        if (same(want, this.saved[i])) continue;
-        await this.link.write(recordAddress(i), buildRecord(this.records[i], want));
+      for (let g = 0; g < CHOC.GROUPS; g++) for (let i = 0; i < 4; i++) {
+        const want = recordOfSetup(this.groupSetups[g][i]);
+        if (same(this.groupSaved[g][i], want)) continue;          // only what changed
+        await this.link.write(recordAddress(i, g), buildRecord(this.groups[g][i], want));
       }
-      const wanted = this.setups.map(recordOfSetup);
+      // The mode last, as its app does for Advanced Custom: a write that fails above leaves the controller in its old
+      // mode with its old setup, never in Advanced Custom with the old setup.
+      if (switchMode) await this.link.write(CHOC.MODE, Uint8Array.of(CHOC.ADVANCED));
+      const wanted = this.groupSetups.map(set => set.map(recordOfSetup));
       this.busy = false; await this.read();
-      if (!same(this.saved, wanted)) throw new Error('The controller did not keep the new setup. Read it again and retry.');
+      if (!same(this.groupSaved, wanted) || (switchMode && !this.advanced)) throw new Error('The controller did not keep the new setup. Read it again and retry.');
       this.writes++;
       this.hooks.toast?.(this.demo ? 'Saved in the simulated controller.' : 'Saved in the controller. It keeps this setup on the GP-5 too.', 'ok');
     } catch (e) { this.busy = false; this.say(e.message || String(e), 'bad'); this.hooks.toast?.('Writing to the controller failed.', 'bad'); }
@@ -189,7 +236,7 @@ export class ControllerView {
   stop() {
     if (this.input) this.input.onmidimessage = null;
     if (this.access) this.access.onstatechange = null;
-    this.link = null; this.input = null; this.access = null; this.records = null; this.demo = false;
+    this.link = null; this.input = null; this.access = null; this.records = null; this.groupSetups = null; this.header = null; this.group = 0; this.demo = false;
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     this.q('name').textContent = 'Chocolate Plus'; this.q('last').textContent = ''; this.say('');
   }
@@ -213,7 +260,9 @@ export class ControllerView {
       }
       return;
     }
-    const sw = switchFor(this.records.map(parseRecord), d[0], d[1]);
+    let sw = switchFor(this.records.map(parseRecord), d[0], d[1]), elsewhere = [];
+    // Not the group shown: the controller may be in another one (A+B and C+D change it). Say which can send it.
+    if (sw < 0) this.groups.forEach((set, g) => { const k = g === this.group ? -1 : switchFor(set.map(parseRecord), d[0], d[1]); if (k >= 0) { if (sw < 0) sw = k; elsewhere.push(g + 1); } });
     if (sw >= 0) {
       const s = parseRecord(this.records[sw]), hit = list => list.some(m => same(raw(m), [...d].slice(0, raw(m).length)));
       const inA = hit(s.a), inB = hit(s.b);
@@ -224,7 +273,7 @@ export class ControllerView {
     const out = this.q('bridge').checked && !this.demo ? this.gp5() : null;
     if (out) { try { out.send(d); } catch { /* the pedal went away */ } }
     const kind = d[0] & 0xf0, what = kind === 0xc0 ? `PC ${d[1]}` : kind === 0xb0 ? `CC ${d[1]} = ${d[2]}` : [...d].map(x => x.toString(16)).join(' ');
-    const who = sw >= 0 ? `Footswitch ${SWITCH_NAMES[sw]} sent ${what}` : `The controller sent ${what}`;
+    const who = sw < 0 ? `The controller sent ${what}` : elsewhere.length ? `Footswitch ${SWITCH_NAMES[sw]} sent ${what} (group ${elsewhere.join(', ')})` : `Footswitch ${SWITCH_NAMES[sw]} sent ${what}`;
     this.q('last').textContent = out ? `${who}, passed to the GP-5` : who;
     this.render();
   }
@@ -252,11 +301,17 @@ export class ControllerView {
     });
   }
   bridgeOut() { return this.q('bridge').checked && !this.demo ? this.gp5() : null; }
-  /** For the diagnostic report: whether the controller was found, and each footswitch's setup as read (raw and in words). */
+  /** For the diagnostic report: whether the controller was found, its mode and header (byte 0: the mode, 3 = Advanced
+   * Custom), the group shown with each footswitch's setup (raw and in words), and all 8 groups as read: each record
+   * without its trailing zero bytes, whether the page changed it, and whether it sends only PC 0. */
   diagnostic() {
     const hex = r => Array.from(r || [], b => b.toString(16).padStart(2, '0')).join(' ');
+    const trimmed = r => { let n = r.length; while (n && !r[n - 1]) n--; return hex(r.subarray(0, n)); };
     return { found: !!this.records, demo: !!this.demo, name: this.q('name')?.textContent || null, bridge: !!this.q('bridge')?.checked,
-      unsaved: !!this.dirty, footswitches: this.records ? this.records.map((r, i) => ({ sw: SWITCH_NAMES[i], shows: this.plate(i).filter(x => typeof x === 'string' && x).join(' · '), record: hex(r) })) : null };
+      unsaved: !!this.dirty, mode: this.header ? this.header[CHOC.MODE] : null, advanced: this.header ? this.advanced : null,
+      header: this.header ? hex(this.header) : null, group: this.records ? this.group + 1 : null,
+      footswitches: this.records ? this.records.map((r, i) => ({ sw: SWITCH_NAMES[i], shows: this.plate(i).filter(x => typeof x === 'string' && x).join(' · '), record: hex(r) })) : null,
+      groups: this.groups && this.groupSetups ? this.groups.map((set, g) => ({ group: g + 1, changed: this.groupDirty(g), pcZero: this.pcZero(g), records: set.map(trimmed) })) : null };
   }
   gp5() { return this.hooks.gp5Out?.() || (this.access ? [...this.access.outputs.values()].find(p => GP5.test(p.name)) : null); }
   /** What pressing the selected footswitch would send (as the setup on this page stands), also to the GP-5.
@@ -345,6 +400,7 @@ export class ControllerView {
       : !this.link ? { text: 'Not connected. Plug the controller in by USB (switch on U).', kind: '' }
       : !this.records ? { text: 'Could not read the controller.', kind: 'bad' }
       : this.dirty ? { text: 'Changes not written to the controller yet.', kind: 'warn' }
+      : !this.advanced ? { text: 'The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.', kind: 'warn' }
       : { text: this.demo ? 'Demo controller.' : 'Controller ready.', kind: 'ok' });
     const s = this.q('state'); s.textContent = n.text; s.dataset.kind = n.kind;
   }
@@ -406,8 +462,16 @@ export class ControllerView {
     });
     this.root.classList.toggle('offline', !on);
     this.q('reread').disabled = !on || this.busy;
-    this.q('write').disabled = !on || this.busy || !this.dirty;
+    this.q('write').disabled = !on || this.busy || !this.pending;
     this.q('find').disabled = this.q('demo').disabled = this.busy;
+    // The Group list: which group the page shows, and what the others hold (changed here, or PC 0 on every footswitch).
+    const groups = this.q('group');
+    groups.disabled = this.q('copyall').disabled = !on || this.busy;
+    if (on && groups.value !== String(this.group)) groups.value = String(this.group);
+    [...groups.options].forEach((o, g) => {
+      const en = !on ? `Group ${g + 1}` : this.groupDirty(g) ? `Group ${g + 1} · not written` : this.pcZero(g) ? `Group ${g + 1} · PC 0 on every footswitch` : `Group ${g + 1}`;
+      if (o.dataset.en !== en) { o.dataset.en = en; o.text = en; }   // only on a change: the page's translator rewrites it
+    });
     this.q('legend').textContent = this.sel < 4 ? `Footswitch ${SWITCH_NAMES[this.sel]}` : `Footswitches ${SWITCH_NAMES[this.sel - 4]}+${SWITCH_NAMES[this.sel - 3]} together`;
     this.q('panel').disabled = !on || this.busy;
     this.renderPanel();

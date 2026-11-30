@@ -163,6 +163,7 @@ controller = new ControllerView($('controller'), {
   chain: () => live.chainState,
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,
   toast: (text, kind) => toast(text, kind),
+  ask: (title, text, ok) => ask(title, text, ok),
   // The GP-5 footswitch light, as GLOBAL SETTINGS -> DISPLAY stores it (bytes 24/25 of glb-0: choice + 1, 0 = default).
   ledColours: async () => {
     if (state.mode !== 'frost' || !state.store) return null;
