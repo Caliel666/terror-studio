@@ -79,7 +79,7 @@ static const char *const frost_labels_sl100[]={"CLEAN","CLEAN BRT","CRUNCH","CRU
 #define FROST_LIB_SWELL(X) X("ATTACK","MS",50,3000,10,600,1,0u,0),FROST_KNOB(X,"SENS",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_DROP(X) FROST_SWITCH(X,"DROP",5,0,frost_labels_drop),FROST_KNOB(X,"MIX",100)
 /* ENVPITCH: signed fractional semitones; envelope threshold is a small input level. */
-#define FROST_LIB_ENVPITCH(X) X("MIN","ST",-700,700,1,-100,100,0u,0),X("MAX","ST",-700,700,1,100,100,0u,0), \
+#define FROST_LIB_ENVPITCH(X) X("MIN","ST",-1200,1200,1,-100,100,0u,0),X("MAX","ST",-1200,1200,1,100,100,0u,0), \
     FROST_SWITCH(X,"INVERT",1,0,frost_labels_onoff),X("ATTACK","MS",1,500,1,8,1,0u,0), \
     X("RELEASE","MS",5,1000,5,180,1,0u,0),FROST_KNOB(X,"THRESH",15),FROST_SWITCH(X,"NOISE",1,0,frost_labels_onoff)
 #define FROST_LIB_FCM(X) X("MODEL","",0,63,1,0,1,FROST_PARAM_STEPPED,0),X("GAIN","DB",-120,120,5,0,10,0u,0),FROST_KNOB(X,"LEVEL",50),X("BASS","DB",-120,120,5,0,10,0u,0),X("MIDDLE","DB",-120,120,5,0,10,0u,0),X("TREBLE","DB",-120,120,5,0,10,0u,0)
